@@ -48,6 +48,19 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+const ADMIN_EMAIL = "ya.norimichi@gmail.com";
+
+async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.userId) {
+    return res.status(401).json({ message: "認証が必要です" });
+  }
+  const user = await storage.getUser(req.session.userId);
+  if (!user || !user.isAdmin) {
+    return res.status(403).json({ message: "管理者権限が必要です" });
+  }
+  next();
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -90,7 +103,7 @@ export async function registerRoutes(
 
       req.session.userId = user.id;
 
-      res.json({ user: { id: user.id, email: user.email, name: user.name } });
+      res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: error.errors[0].message });
@@ -116,7 +129,7 @@ export async function registerRoutes(
 
       req.session.userId = user.id;
 
-      res.json({ user: { id: user.id, email: user.email, name: user.name } });
+      res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: error.errors[0].message });
@@ -136,7 +149,7 @@ export async function registerRoutes(
       return res.status(401).json({ message: "ユーザーが見つかりません" });
     }
 
-    res.json({ user: { id: user.id, email: user.email, name: user.name } });
+    res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
   });
 
   app.post("/api/auth/logout", (req, res) => {
@@ -148,10 +161,10 @@ export async function registerRoutes(
     });
   });
 
-  // Subjects routes
+  // Subjects routes (global - shared by all users, admin-only for create/edit/delete)
   app.get("/api/subjects", requireAuth, async (req, res) => {
     try {
-      const subjects = await storage.getSubjectsByUserId(req.session.userId!);
+      const subjects = await storage.getAllSubjects(req.session.userId!);
       res.json(subjects);
     } catch (error) {
       console.error("Get subjects error:", error);
@@ -172,10 +185,10 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/subjects", requireAuth, async (req, res) => {
+  app.post("/api/subjects", requireAdmin, async (req, res) => {
     try {
       const data = insertSubjectSchema.parse(req.body);
-      const subject = await storage.createSubject(req.session.userId!, data);
+      const subject = await storage.createSubject(data);
       res.json(subject);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -186,7 +199,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/subjects/:id", requireAuth, async (req, res) => {
+  app.delete("/api/subjects/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deleteSubject(req.params.id);
       res.json({ message: "教科を削除しました" });
@@ -196,7 +209,7 @@ export async function registerRoutes(
     }
   });
 
-  // Questions routes
+  // Questions routes (admin-only for create/edit/delete)
   app.get("/api/subjects/:id/questions", requireAuth, async (req, res) => {
     try {
       const questions = await storage.getQuestionsBySubjectId(req.params.id);
@@ -207,7 +220,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/subjects/:id/questions", requireAuth, async (req, res) => {
+  app.post("/api/subjects/:id/questions", requireAdmin, async (req, res) => {
     try {
       const questionData = insertQuestionSchema.parse(req.body);
       const choicesData = z
@@ -230,7 +243,7 @@ export async function registerRoutes(
     }
   });
 
-  app.put("/api/questions/:id", requireAuth, async (req, res) => {
+  app.put("/api/questions/:id", requireAdmin, async (req, res) => {
     try {
       const questionData = insertQuestionSchema.parse(req.body);
       const choicesData = z
@@ -253,7 +266,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/questions/:id", requireAuth, async (req, res) => {
+  app.delete("/api/questions/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deleteQuestion(req.params.id);
       res.json({ message: "問題を削除しました" });

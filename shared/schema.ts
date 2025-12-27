@@ -9,27 +9,22 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   name: text("name").notNull(),
+  isAdmin: boolean("is_admin").notNull().default(false),
 });
 
 export const usersRelations = relations(users, ({ many }) => ({
-  subjects: many(subjects),
   answerHistory: many(answerHistory),
 }));
 
-// Subjects table
+// Subjects table - global, shared by all users
 export const subjects = pgTable("subjects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   description: text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const subjectsRelations = relations(subjects, ({ one, many }) => ({
-  user: one(users, {
-    fields: [subjects.userId],
-    references: [users.id],
-  }),
+export const subjectsRelations = relations(subjects, ({ many }) => ({
   questions: many(questions),
 }));
 

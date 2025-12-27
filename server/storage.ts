@@ -27,10 +27,10 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
 
-  // Subjects
-  getSubjectsByUserId(userId: string): Promise<SubjectWithStats[]>;
+  // Subjects (global - shared by all users)
+  getAllSubjects(userId: string): Promise<SubjectWithStats[]>;
   getSubject(id: string): Promise<Subject | undefined>;
-  createSubject(userId: string, subject: InsertSubject): Promise<Subject>;
+  createSubject(subject: InsertSubject): Promise<Subject>;
   deleteSubject(id: string): Promise<void>;
 
   // Questions
@@ -78,17 +78,17 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  // Subjects
-  async getSubjectsByUserId(userId: string): Promise<SubjectWithStats[]> {
-    const userSubjects = await db
+  // Subjects (global - shared by all users)
+  async getAllSubjects(userId: string): Promise<SubjectWithStats[]> {
+    // Get all subjects (not filtered by user)
+    const allSubjects = await db
       .select()
       .from(subjects)
-      .where(eq(subjects.userId, userId))
       .orderBy(desc(subjects.createdAt));
 
     const result: SubjectWithStats[] = [];
 
-    for (const subject of userSubjects) {
+    for (const subject of allSubjects) {
       const questionsList = await db
         .select()
         .from(questions)
@@ -99,6 +99,7 @@ export class DatabaseStorage implements IStorage {
       let answeredCount = 0;
       let correctCount = 0;
 
+      // Get user-specific answer stats for this subject
       if (questionIds.length > 0) {
         const historyResult = await db
           .select({
@@ -136,10 +137,10 @@ export class DatabaseStorage implements IStorage {
     return subject || undefined;
   }
 
-  async createSubject(userId: string, subject: InsertSubject): Promise<Subject> {
+  async createSubject(subject: InsertSubject): Promise<Subject> {
     const [newSubject] = await db
       .insert(subjects)
-      .values({ ...subject, userId })
+      .values(subject)
       .returning();
     return newSubject;
   }
@@ -286,16 +287,15 @@ export class DatabaseStorage implements IStorage {
 
   // Progress Stats
   async getProgressStats(userId: string): Promise<ProgressStats> {
-    // Get all subjects for user
-    const userSubjects = await db
+    // Get all subjects (global)
+    const allSubjects = await db
       .select()
-      .from(subjects)
-      .where(eq(subjects.userId, userId));
+      .from(subjects);
 
     let totalQuestions = 0;
     const allQuestionIds: string[] = [];
 
-    for (const subject of userSubjects) {
+    for (const subject of allSubjects) {
       const questionsList = await db
         .select()
         .from(questions)
