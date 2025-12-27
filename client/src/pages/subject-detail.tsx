@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,6 +6,7 @@ import { Link, useRoute, useLocation } from "wouter";
 import { z } from "zod";
 import { insertQuestionSchema, type Subject, type QuestionWithChoices } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUpload } from "@/hooks/use-upload";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,8 @@ import {
   Trash2,
   Play,
   X,
-  GripVertical,
+  ImagePlus,
+  Image,
 } from "lucide-react";
 
 const questionFormSchema = insertQuestionSchema.extend({
@@ -69,7 +71,39 @@ export default function SubjectDetailPage() {
   const { toast } = useToast();
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuestionWithChoices | null>(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const subjectId = params?.id;
+
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setUploadedImageUrl(response.objectPath);
+      form.setValue("imageUrl", response.objectPath);
+      toast({ title: "画像をアップロードしました" });
+    },
+    onError: (error) => {
+      toast({
+        variant: "destructive",
+        title: "アップロードエラー",
+        description: error.message,
+      });
+    },
+  });
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        toast({
+          variant: "destructive",
+          title: "エラー",
+          description: "画像ファイルを選択してください",
+        });
+        return;
+      }
+      await uploadFile(file);
+    }
+  };
 
   const { data: subject, isLoading: subjectLoading } = useQuery<Subject>({
     queryKey: ["/api/subjects", subjectId],
@@ -85,6 +119,7 @@ export default function SubjectDetailPage() {
     resolver: zodResolver(questionFormSchema),
     defaultValues: {
       questionText: "",
+      imageUrl: "",
       explanation: "",
       referenceUrl: "",
       category: "",
@@ -192,6 +227,7 @@ export default function SubjectDetailPage() {
     const correctIndex = question.choices.findIndex((c) => c.isCorrect);
     form.reset({
       questionText: question.questionText,
+      imageUrl: question.imageUrl || "",
       explanation: question.explanation || "",
       referenceUrl: question.referenceUrl || "",
       category: question.category || "",
@@ -201,14 +237,17 @@ export default function SubjectDetailPage() {
       })),
       correctIndex: correctIndex >= 0 ? correctIndex : 0,
     });
+    setUploadedImageUrl(question.imageUrl || null);
     setEditingQuestion(question);
   }
 
   function closeDialogs() {
     setIsAddDialogOpen(false);
     setEditingQuestion(null);
+    setUploadedImageUrl(null);
     form.reset({
       questionText: "",
+      imageUrl: "",
       explanation: "",
       referenceUrl: "",
       category: "",
@@ -218,6 +257,9 @@ export default function SubjectDetailPage() {
       ],
       correctIndex: 0,
     });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   }
 
   const isLoading = subjectLoading || questionsLoading;
@@ -342,6 +384,76 @@ export default function SubjectDetailPage() {
                           {...field}
                         />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="imageUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>問題画像（任意）</FormLabel>
+                      <div className="space-y-3">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          ref={fileInputRef}
+                          onChange={handleImageUpload}
+                          className="hidden"
+                          data-testid="input-image-upload"
+                        />
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUploading}
+                            data-testid="button-upload-image"
+                          >
+                            {isUploading ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                アップロード中...
+                              </>
+                            ) : (
+                              <>
+                                <ImagePlus className="w-4 h-4 mr-2" />
+                                画像を選択
+                              </>
+                            )}
+                          </Button>
+                          {(uploadedImageUrl || field.value) && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setUploadedImageUrl(null);
+                                field.onChange("");
+                                if (fileInputRef.current) {
+                                  fileInputRef.current.value = "";
+                                }
+                              }}
+                              data-testid="button-remove-image"
+                            >
+                              <X className="w-4 h-4 mr-1" />
+                              削除
+                            </Button>
+                          )}
+                        </div>
+                        {(uploadedImageUrl || field.value) && (
+                          <div className="relative border rounded-lg overflow-hidden bg-muted p-2">
+                            <img
+                              src={uploadedImageUrl || field.value || ""}
+                              alt="問題画像プレビュー"
+                              className="max-h-48 object-contain mx-auto"
+                              data-testid="image-preview"
+                            />
+                          </div>
+                        )}
+                      </div>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -530,8 +642,23 @@ export default function SubjectDetailPage() {
                           {question.category}
                         </span>
                       )}
+                      {question.imageUrl && (
+                        <span className="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded-full flex items-center gap-1">
+                          <Image className="w-3 h-3" />
+                          画像あり
+                        </span>
+                      )}
                     </div>
                     <p className="font-medium mb-3">{question.questionText}</p>
+                    {question.imageUrl && (
+                      <div className="mb-3 border rounded-lg overflow-hidden bg-muted p-2 max-w-xs">
+                        <img
+                          src={question.imageUrl}
+                          alt="問題画像"
+                          className="max-h-32 object-contain mx-auto"
+                        />
+                      </div>
+                    )}
                     <div className="space-y-1">
                       {question.choices.map((choice, choiceIndex) => (
                         <div

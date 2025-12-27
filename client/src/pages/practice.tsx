@@ -83,11 +83,13 @@ export default function PracticePage() {
       setCorrectCount((prev) => prev + 1);
     }
 
-    submitAnswerMutation.mutate({
-      questionId: currentQuestion!.id,
-      selectedChoiceId: choice.id,
-      isCorrect,
-    });
+    if (currentQuestion) {
+      submitAnswerMutation.mutate({
+        questionId: currentQuestion.id,
+        selectedChoiceId: choice.id,
+        isCorrect,
+      });
+    }
   }
 
   function handleNext() {
@@ -132,6 +134,8 @@ export default function PracticePage() {
       </div>
     );
   }
+
+  const question = currentQuestion!;
 
   if (isComplete) {
     const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
@@ -211,21 +215,32 @@ export default function PracticePage() {
 
       <Progress value={progressPercent} className="h-2" />
 
-      <Card data-testid={`card-question-${currentQuestion.id}`}>
+      <Card data-testid={`card-question-${question.id}`}>
         <CardContent className="p-6 md:p-8">
           <div className="flex items-center gap-2 mb-4 flex-wrap">
             <Badge variant="secondary">問{currentIndex + 1}</Badge>
-            {currentQuestion.category && (
-              <Badge variant="outline">{currentQuestion.category}</Badge>
+            {question.category && (
+              <Badge variant="outline">{question.category}</Badge>
             )}
           </div>
 
-          <p className="text-lg md:text-xl font-medium mb-6" data-testid="text-question">
-            {currentQuestion.questionText}
+          <p className="text-lg md:text-xl font-medium mb-4" data-testid="text-question">
+            {question.questionText}
           </p>
 
+          {question.imageUrl && (
+            <div className="mb-6 border rounded-lg overflow-hidden bg-muted p-2">
+              <img
+                src={question.imageUrl}
+                alt="問題画像"
+                className="max-h-64 object-contain mx-auto"
+                data-testid="image-question"
+              />
+            </div>
+          )}
+
           <div className="space-y-3">
-            {currentQuestion.choices.map((choice, index) => {
+            {question.choices.map((choice, index) => {
               const isSelected = answerState.selectedChoiceId === choice.id;
               const showResult = answerState.isAnswered;
               const isCorrectChoice = choice.isCorrect;
@@ -293,18 +308,18 @@ export default function PracticePage() {
               )}
             </div>
 
-            {currentQuestion.explanation && (
+            {question.explanation && (
               <div className="mb-4">
                 <h3 className="font-medium mb-2">解説</h3>
                 <p className="text-muted-foreground" data-testid="text-explanation">
-                  {currentQuestion.explanation}
+                  {question.explanation}
                 </p>
               </div>
             )}
 
-            {currentQuestion.referenceUrl && (
+            {question.referenceUrl && (
               <a
-                href={currentQuestion.referenceUrl}
+                href={question.referenceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center text-sm text-primary hover:underline"

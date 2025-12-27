@@ -13,6 +13,7 @@ import { z } from "zod";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import createMemoryStore from "memorystore";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 const scryptAsync = promisify(scrypt);
 
@@ -67,6 +68,9 @@ export async function registerRoutes(
       }),
     })
   );
+
+  // Object storage routes for image uploads (protected by auth)
+  registerObjectStorageRoutes(app, requireAuth);
 
   // Auth routes
   app.post("/api/auth/register", async (req, res) => {

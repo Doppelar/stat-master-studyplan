@@ -38,6 +38,7 @@ export const questions = pgTable("questions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   subjectId: varchar("subject_id").notNull().references(() => subjects.id, { onDelete: "cascade" }),
   questionText: text("question_text").notNull(),
+  imageUrl: text("image_url"),
   explanation: text("explanation"),
   referenceUrl: text("reference_url"),
   category: text("category"),
@@ -115,11 +116,13 @@ export const insertSubjectSchema = createInsertSchema(subjects).pick({
 
 export const insertQuestionSchema = createInsertSchema(questions).pick({
   questionText: true,
+  imageUrl: true,
   explanation: true,
   referenceUrl: true,
   category: true,
 }).extend({
   questionText: z.string().min(1, "問題文を入力してください"),
+  imageUrl: z.string().optional(),
   explanation: z.string().optional(),
   referenceUrl: z.string().url().optional().or(z.literal("")),
   category: z.string().optional(),
