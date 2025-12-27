@@ -153,9 +153,20 @@ export async function registerRoutes(
     }
   });
 
-  // Migration endpoint to add missing columns (admin only)
-  app.post("/api/migrate", requireAdmin, async (req, res) => {
+  // Migration endpoint to add missing columns
+  // Protected by secret token since session may not work before migration
+  app.post("/api/migrate", async (req, res) => {
     try {
+      // Verify migration token from request body
+      const { migrationToken } = req.body || {};
+      const expectedToken = process.env.SESSION_SECRET;
+      
+      if (!migrationToken || migrationToken !== expectedToken) {
+        return res.status(403).json({ 
+          message: "Invalid or missing migrationToken",
+          hint: "POST with body: { migrationToken: '<SESSION_SECRET value>' }"
+        });
+      }
 
       const migrations: string[] = [];
 
