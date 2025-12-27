@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "wouter";
 import { insertSubjectSchema, type InsertSubject, type SubjectWithStats } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ import { BookOpen, Plus, Loader2, Settings, Play } from "lucide-react";
 
 export default function SubjectsPage() {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const { data: subjects, isLoading } = useQuery<SubjectWithStats[]>({
@@ -70,13 +72,14 @@ export default function SubjectsPage() {
             学習する教科を選択してください
           </p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-subject">
-              <Plus className="w-4 h-4 mr-2" />
-              教科を追加
-            </Button>
-          </DialogTrigger>
+        {isAdmin && (
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-subject">
+                <Plus className="w-4 h-4 mr-2" />
+                教科を追加
+              </Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>新しい教科を追加</DialogTitle>
@@ -147,6 +150,7 @@ export default function SubjectsPage() {
             </Form>
           </DialogContent>
         </Dialog>
+        )}
       </div>
 
       {isLoading ? (
@@ -215,21 +219,23 @@ export default function SubjectsPage() {
             </Card>
           ))}
 
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Card className="border-dashed hover-elevate cursor-pointer" data-testid="card-add-subject">
-                <CardContent className="p-6 flex flex-col items-center justify-center min-h-[200px] text-center">
-                  <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mb-4">
-                    <Plus className="w-6 h-6 text-muted-foreground" />
-                  </div>
-                  <p className="font-medium">新しい教科を追加</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    クリックして教科を作成
-                  </p>
-                </CardContent>
-              </Card>
-            </DialogTrigger>
-          </Dialog>
+          {isAdmin && (
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Card className="border-dashed hover-elevate cursor-pointer" data-testid="card-add-subject">
+                  <CardContent className="p-6 flex flex-col items-center justify-center min-h-[200px] text-center">
+                    <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mb-4">
+                      <Plus className="w-6 h-6 text-muted-foreground" />
+                    </div>
+                    <p className="font-medium">新しい教科を追加</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      クリックして教科を作成
+                    </p>
+                  </CardContent>
+                </Card>
+              </DialogTrigger>
+            </Dialog>
+          )}
         </div>
       ) : (
         <Card>
@@ -239,16 +245,18 @@ export default function SubjectsPage() {
             </div>
             <h3 className="font-semibold text-lg mb-2">教科がありません</h3>
             <p className="text-muted-foreground mb-4">
-              最初の教科を追加して学習を始めましょう
+              {isAdmin ? "最初の教科を追加して学習を始めましょう" : "まだ教科が登録されていません"}
             </p>
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button data-testid="button-add-first-subject">
-                  <Plus className="w-4 h-4 mr-2" />
-                  教科を追加
-                </Button>
-              </DialogTrigger>
-            </Dialog>
+            {isAdmin && (
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-add-first-subject">
+                    <Plus className="w-4 h-4 mr-2" />
+                    教科を追加
+                  </Button>
+                </DialogTrigger>
+              </Dialog>
+            )}
           </CardContent>
         </Card>
       )}

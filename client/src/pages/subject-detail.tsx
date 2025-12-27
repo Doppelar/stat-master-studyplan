@@ -7,6 +7,7 @@ import { z } from "zod";
 import { insertQuestionSchema, type Subject, type QuestionWithChoices } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useUpload } from "@/hooks/use-upload";
+import { useAuth } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,7 @@ export default function SubjectDetailPage() {
   const [, params] = useRoute("/subjects/:id");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuestionWithChoices | null>(null);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
@@ -310,36 +312,47 @@ export default function SubjectDetailPage() {
               学習開始
             </Button>
           </Link>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="outline" data-testid="button-delete-subject">
-                <Trash2 className="w-4 h-4 mr-2" />
-                教科を削除
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>教科を削除しますか？</AlertDialogTitle>
-                <AlertDialogDescription>
-                  この操作は元に戻せません。この教科に含まれるすべての問題と学習履歴も削除されます。
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>キャンセル</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => deleteSubjectMutation.mutate()}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                >
-                  削除する
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          {isAdmin && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" data-testid="button-delete-subject">
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  教科を削除
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>教科を削除しますか？</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    この操作は元に戻せません。この教科に含まれるすべての問題と学習履歴も削除されます。
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>キャンセル</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => deleteSubjectMutation.mutate()}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    削除する
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-xl font-semibold">問題一覧 ({questions?.length || 0}問)</h2>
+        {isAdmin && (
+          <Button data-testid="button-add-question" onClick={() => setIsAddDialogOpen(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            問題を追加
+          </Button>
+        )}
+      </div>
+
+      {isAdmin && (
         <Dialog
           open={isDialogOpen}
           onOpenChange={(open) => {
@@ -347,12 +360,6 @@ export default function SubjectDetailPage() {
             else setIsAddDialogOpen(true);
           }}
         >
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-question">
-              <Plus className="w-4 h-4 mr-2" />
-              問題を追加
-            </Button>
-          </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
@@ -624,7 +631,7 @@ export default function SubjectDetailPage() {
             </Form>
           </DialogContent>
         </Dialog>
-      </div>
+      )}
 
       {questions && questions.length > 0 ? (
         <div className="space-y-4">
@@ -678,44 +685,46 @@ export default function SubjectDetailPage() {
                       ))}
                     </div>
                   </div>
-                  <div className="flex gap-1 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => openEditDialog(question)}
-                      data-testid={`button-edit-question-${question.id}`}
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          data-testid={`button-delete-question-${question.id}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>問題を削除しますか？</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            この操作は元に戻せません。この問題の学習履歴も削除されます。
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>キャンセル</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => deleteMutation.mutate(question.id)}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  {isAdmin && (
+                    <div className="flex gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openEditDialog(question)}
+                        data-testid={`button-edit-question-${question.id}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            data-testid={`button-delete-question-${question.id}`}
                           >
-                            削除する
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </div>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>問題を削除しますか？</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              この操作は元に戻せません。この問題の学習履歴も削除されます。
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>キャンセル</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteMutation.mutate(question.id)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              削除する
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -729,16 +738,14 @@ export default function SubjectDetailPage() {
             </div>
             <h3 className="font-semibold text-lg mb-2">問題がありません</h3>
             <p className="text-muted-foreground mb-4">
-              問題を追加して学習を始めましょう
+              {isAdmin ? "問題を追加して学習を始めましょう" : "まだ問題が登録されていません"}
             </p>
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button data-testid="button-add-first-question">
-                  <Plus className="w-4 h-4 mr-2" />
-                  問題を追加
-                </Button>
-              </DialogTrigger>
-            </Dialog>
+            {isAdmin && (
+              <Button data-testid="button-add-first-question" onClick={() => setIsAddDialogOpen(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                問題を追加
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
