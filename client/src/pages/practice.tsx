@@ -239,6 +239,12 @@ export default function PracticePage() {
             </div>
           )}
 
+          {question.instruction && (
+            <p className="text-sm text-muted-foreground italic mb-4" data-testid="text-instruction">
+              {question.instruction}
+            </p>
+          )}
+
           <div className="space-y-3">
             {question.choices.map((choice, index) => {
               const isSelected = answerState.selectedChoiceId === choice.id;
