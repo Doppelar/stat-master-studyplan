@@ -2,6 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
+import cors from "cors";
 import { pool } from "./db";
 import { storage } from "./storage";
 import {
@@ -66,6 +67,18 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  const isProduction = process.env.NODE_ENV === "production";
+  
+  // CORS middleware for production (cross-origin cookie support)
+  if (isProduction) {
+    app.use(cors({
+      origin: true, // Allows the requesting origin
+      credentials: true, // Allow cookies to be sent
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    }));
+  }
+
   // Session middleware
   app.use(
     session({
@@ -75,9 +88,9 @@ export async function registerRoutes(
       saveUninitialized: false,
       cookie: {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
-        secure: process.env.NODE_ENV === "production",
+        secure: isProduction, // Must be true in production for SameSite=None
         httpOnly: true,
-        sameSite: "lax",
+        sameSite: isProduction ? "none" : "lax", // "none" required for cross-site cookies
         path: "/",
       },
       store: new PgStore({
@@ -85,7 +98,7 @@ export async function registerRoutes(
         tableName: "session",
         createTableIfMissing: true,
       }),
-      proxy: true,
+      proxy: true, // Trust first proxy
     })
   );
 
@@ -108,15 +121,24 @@ export async function registerRoutes(
         password: hashedPassword,
       });
 
-      req.session.userId = user.id;
-      
-      // Ensure session is saved before responding
-      req.session.save((err) => {
-        if (err) {
-          console.error("Session save error:", err);
-          return res.status(500).json({ message: "セッションの保存に失敗しました" });
+      // Regenerate session to prevent session fixation attacks
+      req.session.regenerate((regenerateErr) => {
+        if (regenerateErr) {
+          console.error("[REGISTER] Session regenerate error:", regenerateErr);
+          return res.status(500).json({ message: "セッションの作成に失敗しました" });
         }
-        res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+        
+        req.session.userId = user.id;
+        
+        // Ensure session is saved before responding
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("[REGISTER] Session save error:", saveErr);
+            return res.status(500).json({ message: "セッションの保存に失敗しました" });
+          }
+          console.log("[REGISTER] Success for:", user.email, "SessionID:", req.sessionID);
+          res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+        });
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -129,47 +151,97 @@ export async function registerRoutes(
 
   app.post("/api/auth/login", async (req, res) => {
     try {
+      console.log("[LOGIN] Attempt from:", req.body.email);
+      console.log("[LOGIN] Headers:", JSON.stringify({
+        origin: req.headers.origin,
+        cookie: req.headers.cookie ? "present" : "absent",
+        "user-agent": req.headers["user-agent"]?.substring(0, 50)
+      }));
+      
       const data = loginSchema.parse(req.body);
 
       const user = await storage.getUserByEmail(data.email);
       if (!user) {
-        return res.status(401).json({ message: "メールアドレスまたはパスワードが正しくありません" });
+        console.log("[LOGIN] Failed: User not found for email:", data.email);
+        return res.status(401).json({ 
+          message: "メールアドレスまたはパスワードが正しくありません",
+          error: "INVALID_CREDENTIALS"
+        });
       }
 
       const passwordMatch = await comparePasswords(data.password, user.password);
       if (!passwordMatch) {
-        return res.status(401).json({ message: "メールアドレスまたはパスワードが正しくありません" });
+        console.log("[LOGIN] Failed: Password mismatch for:", data.email);
+        return res.status(401).json({ 
+          message: "メールアドレスまたはパスワードが正しくありません",
+          error: "INVALID_CREDENTIALS"
+        });
       }
 
-      req.session.userId = user.id;
-      
-      // Ensure session is saved before responding
-      req.session.save((err) => {
-        if (err) {
-          console.error("Session save error:", err);
-          return res.status(500).json({ message: "セッションの保存に失敗しました" });
+      // Regenerate session to prevent session fixation attacks
+      req.session.regenerate((regenerateErr) => {
+        if (regenerateErr) {
+          console.error("[LOGIN] Session regenerate error:", regenerateErr);
+          return res.status(500).json({ 
+            message: "セッションの作成に失敗しました",
+            error: "SESSION_REGENERATE_FAILED"
+          });
         }
-        res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+        
+        req.session.userId = user.id;
+        
+        // Ensure session is saved before responding
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("[LOGIN] Session save error:", saveErr);
+            return res.status(500).json({ 
+              message: "セッションの保存に失敗しました",
+              error: "SESSION_SAVE_FAILED"
+            });
+          }
+          
+          console.log("[LOGIN] Success for:", user.email, "SessionID:", req.sessionID);
+          res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+        });
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: error.errors[0].message });
+        console.log("[LOGIN] Failed: Validation error:", error.errors);
+        return res.status(400).json({ 
+          message: error.errors[0].message,
+          error: "VALIDATION_ERROR"
+        });
       }
-      console.error("Login error:", error);
-      res.status(500).json({ message: "ログインに失敗しました" });
+      console.error("[LOGIN] Unexpected error:", error);
+      res.status(500).json({ 
+        message: "ログインに失敗しました",
+        error: "INTERNAL_ERROR"
+      });
     }
   });
 
   app.get("/api/auth/me", async (req, res) => {
+    console.log("[AUTH/ME] Check - SessionID:", req.sessionID, "UserId:", req.session.userId);
+    console.log("[AUTH/ME] Cookie header:", req.headers.cookie ? "present" : "absent");
+    
     if (!req.session.userId) {
-      return res.status(401).json({ message: "認証が必要です" });
+      console.log("[AUTH/ME] No userId in session");
+      return res.status(401).json({ 
+        message: "認証が必要です",
+        error: "NO_SESSION"
+      });
     }
 
     const user = await storage.getUser(req.session.userId);
     if (!user) {
-      return res.status(401).json({ message: "ユーザーが見つかりません" });
+      console.log("[AUTH/ME] User not found for id:", req.session.userId);
+      return res.status(401).json({ 
+        message: "ユーザーが見つかりません",
+        error: "USER_NOT_FOUND"
+      });
     }
 
+    console.log("[AUTH/ME] Success for:", user.email);
     res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
   });
 
