@@ -216,8 +216,11 @@ export class DatabaseStorage implements IStorage {
     const [updatedQuestion] = await db
       .update(questions)
       .set({
+        questionNumber: question.questionNumber,
+        title: question.title,
         questionText: question.questionText,
         imageUrl: question.imageUrl,
+        instruction: question.instruction,
         explanation: question.explanation,
         referenceUrl: question.referenceUrl,
         category: question.category,
