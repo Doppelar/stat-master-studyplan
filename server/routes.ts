@@ -1,6 +1,8 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
+import { pool } from "./db";
 import { storage } from "./storage";
 import {
   insertUserSchema,
@@ -12,7 +14,6 @@ import {
 import { z } from "zod";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
-import createMemoryStore from "memorystore";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 const scryptAsync = promisify(scrypt);
@@ -39,7 +40,7 @@ declare module "express-session" {
   }
 }
 
-const MemoryStore = createMemoryStore(session);
+const PgStore = connectPgSimple(session);
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.session.userId) {
@@ -77,8 +78,10 @@ export async function registerRoutes(
         httpOnly: true,
         sameSite: process.env.NODE_ENV === "production" ? "lax" : "lax",
       },
-      store: new MemoryStore({
-        checkPeriod: 86400000,
+      store: new PgStore({
+        pool: pool,
+        tableName: "session",
+        createTableIfMissing: true,
       }),
       proxy: process.env.NODE_ENV === "production",
     })
