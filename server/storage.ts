@@ -19,7 +19,7 @@ import {
   type ProgressStats,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, sql, desc } from "drizzle-orm";
+import { eq, and, sql, desc, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -110,7 +110,7 @@ export class DatabaseStorage implements IStorage {
           .where(
             and(
               eq(answerHistory.userId, userId),
-              sql`${answerHistory.questionId} = ANY(${questionIds})`
+              inArray(answerHistory.questionId, questionIds)
             )
           );
 
@@ -294,6 +294,7 @@ export class DatabaseStorage implements IStorage {
 
     let totalQuestions = 0;
     const allQuestionIds: string[] = [];
+    const subjectStats: ProgressStats["subjectStats"] = [];
 
     for (const subject of allSubjects) {
       const questionsList = await db
@@ -301,8 +302,40 @@ export class DatabaseStorage implements IStorage {
         .from(questions)
         .where(eq(questions.subjectId, subject.id));
 
+      const subjectQuestionIds = questionsList.map((q) => q.id);
       totalQuestions += questionsList.length;
-      allQuestionIds.push(...questionsList.map((q) => q.id));
+      allQuestionIds.push(...subjectQuestionIds);
+
+      // Get user-specific stats for this subject
+      let subjectAnswered = 0;
+      let subjectCorrect = 0;
+
+      if (subjectQuestionIds.length > 0) {
+        const subjectHistoryResult = await db
+          .select({
+            total: sql<number>`count(*)`,
+            correct: sql<number>`count(*) filter (where ${answerHistory.isCorrect} = true)`,
+          })
+          .from(answerHistory)
+          .where(
+            and(
+              eq(answerHistory.userId, userId),
+              inArray(answerHistory.questionId, subjectQuestionIds)
+            )
+          );
+
+        subjectAnswered = Number(subjectHistoryResult[0]?.total || 0);
+        subjectCorrect = Number(subjectHistoryResult[0]?.correct || 0);
+      }
+
+      subjectStats.push({
+        subjectId: subject.id,
+        subjectName: subject.name,
+        totalQuestions: questionsList.length,
+        totalAnswered: subjectAnswered,
+        totalCorrect: subjectCorrect,
+        accuracy: subjectAnswered > 0 ? (subjectCorrect / subjectAnswered) * 100 : 0,
+      });
     }
 
     // Get answer history stats
@@ -364,6 +397,7 @@ export class DatabaseStorage implements IStorage {
       totalAnswered,
       totalCorrect,
       accuracyRate: totalAnswered > 0 ? (totalCorrect / totalAnswered) * 100 : 0,
+      subjectStats,
       categoryStats,
       recentHistory: recentHistory.slice(0, 20),
     };

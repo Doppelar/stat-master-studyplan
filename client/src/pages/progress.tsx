@@ -175,7 +175,7 @@ export default function ProgressPage() {
                 <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-50" />
                 <p>まだ教科がありません</p>
                 <Link href="/subjects">
-                  <Button variant="link">教科を追加する</Button>
+                  <Button variant="ghost">教科を追加する</Button>
                 </Link>
               </div>
             )}

@@ -171,6 +171,14 @@ export type ProgressStats = {
   totalAnswered: number;
   totalCorrect: number;
   accuracyRate: number;
+  subjectStats: {
+    subjectId: string;
+    subjectName: string;
+    totalQuestions: number;
+    totalAnswered: number;
+    totalCorrect: number;
+    accuracy: number;
+  }[];
   categoryStats: {
     category: string;
     total: number;
