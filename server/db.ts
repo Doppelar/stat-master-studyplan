@@ -21,7 +21,7 @@ export const schemaStatus = {
   checked: false,
 };
 
-// Check schema on startup
+// Check schema on startup and auto-migrate if needed
 export async function checkSchemaStatus(): Promise<void> {
   try {
     // Check subjects columns
@@ -40,25 +40,46 @@ export async function checkSchemaStatus(): Promise<void> {
     const questionsColumns = questionsResult.rows.map((r: any) => r.column_name);
     console.log("[SCHEMA] questions columns:", questionsColumns.join(", "));
 
-    // Update schema status
-    schemaStatus.questionsHasInstruction = questionsColumns.includes("instruction");
-    schemaStatus.questionsHasQuestionNumber = questionsColumns.includes("question_number");
-    schemaStatus.questionsHasTitle = questionsColumns.includes("title");
+    // Identify missing columns
+    const hasInstruction = questionsColumns.includes("instruction");
+    const hasQuestionNumber = questionsColumns.includes("question_number");
+    const hasTitle = questionsColumns.includes("title");
+
+    // Auto-migrate missing columns
+    const migrations: string[] = [];
+    
+    if (!hasInstruction) {
+      console.log("[SCHEMA] Adding missing 'instruction' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN instruction text`);
+      migrations.push("instruction");
+    }
+    
+    if (!hasQuestionNumber) {
+      console.log("[SCHEMA] Adding missing 'question_number' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN question_number integer DEFAULT 1`);
+      migrations.push("question_number");
+    }
+    
+    if (!hasTitle) {
+      console.log("[SCHEMA] Adding missing 'title' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN title text`);
+      migrations.push("title");
+    }
+
+    if (migrations.length > 0) {
+      console.log("[SCHEMA] Auto-migrated columns:", migrations.join(", "));
+    }
+
+    // Update schema status (all columns should now exist)
+    schemaStatus.questionsHasInstruction = true;
+    schemaStatus.questionsHasQuestionNumber = true;
+    schemaStatus.questionsHasTitle = true;
     schemaStatus.checked = true;
 
-    // Log warnings for missing columns
-    const missingColumns: string[] = [];
-    if (!schemaStatus.questionsHasInstruction) missingColumns.push("instruction");
-    if (!schemaStatus.questionsHasQuestionNumber) missingColumns.push("question_number");
-    if (!schemaStatus.questionsHasTitle) missingColumns.push("title");
-
-    if (missingColumns.length > 0) {
-      console.warn("[SCHEMA] WARNING: questions table missing columns:", missingColumns.join(", "));
-      console.warn("[SCHEMA] Run POST /api/migrate to add missing columns");
-    } else {
-      console.log("[SCHEMA] All required columns present");
-    }
+    console.log("[SCHEMA] All required columns present");
   } catch (error) {
-    console.error("[SCHEMA] Error checking schema:", error);
+    console.error("[SCHEMA] Error checking/migrating schema:", error);
+    // Set status based on what we know
+    schemaStatus.checked = true;
   }
 }
