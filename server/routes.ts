@@ -499,11 +499,17 @@ export async function registerRoutes(
   // Progress stats route
   app.get("/api/progress/stats", requireAuth, async (req, res) => {
     try {
+      console.log("[GET /api/progress/stats] userId:", req.session.userId);
       const stats = await storage.getProgressStats(req.session.userId!);
       res.json(stats);
-    } catch (error) {
-      console.error("Get progress stats error:", error);
-      res.status(500).json({ message: "進捗情報の取得に失敗しました" });
+    } catch (error: any) {
+      console.error("[GET /api/progress/stats] Error:", error);
+      console.error("[GET /api/progress/stats] Message:", error?.message);
+      console.error("[GET /api/progress/stats] Stack:", error?.stack);
+      res.status(500).json({ 
+        message: "進捗情報の取得に失敗しました",
+        error: error?.message || "Unknown error"
+      });
     }
   });
 

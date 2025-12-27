@@ -5,6 +5,10 @@ import { createServer } from "http";
 
 const app = express();
 
+// Startup diagnostics
+console.log("[STARTUP] NODE_ENV:", process.env.NODE_ENV);
+console.log("[STARTUP] DATABASE_URL:", process.env.DATABASE_URL ? "SET" : "NOT SET");
+
 // Trust proxy for production (needed for secure cookies behind reverse proxy)
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
