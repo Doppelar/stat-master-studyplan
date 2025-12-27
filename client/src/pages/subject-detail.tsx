@@ -191,15 +191,20 @@ export default function SubjectDetailPage() {
 
       {questions && questions.length > 0 ? (
         <div className="space-y-4">
-          {questions.map((question, index) => (
+          {questions.map((question) => (
             <Card key={question.id} data-testid={`card-question-${question.id}`}>
               <CardContent className="p-6">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
                       <span className="text-sm font-medium text-muted-foreground">
-                        問{index + 1}
+                        問{question.questionNumber || "?"}
                       </span>
+                      {question.title && (
+                        <span className="font-medium text-foreground">
+                          {question.title}
+                        </span>
+                      )}
                       {question.category && (
                         <span className="text-xs px-2 py-0.5 bg-muted rounded-full">
                           {question.category}
@@ -239,6 +244,13 @@ export default function SubjectDetailPage() {
                           )}
                         </div>
                       ))}
+                    </div>
+                    <div 
+                      className="mt-4 p-3 rounded-lg bg-muted/50 border"
+                      style={{ display: question.explanation ? 'block' : 'none' }}
+                    >
+                      <p className="text-xs font-medium text-muted-foreground mb-1">解説</p>
+                      <p className="text-sm whitespace-pre-wrap">{question.explanation}</p>
                     </div>
                   </div>
                   {isAdmin && (
