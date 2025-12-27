@@ -254,6 +254,65 @@ export async function registerRoutes(
     });
   });
 
+  // Admin seed endpoint - creates admin user if not exists (one-time use)
+  // Requires ADMIN_SEED_KEY environment variable for security
+  app.post("/api/admin/seed", async (req, res) => {
+    try {
+      const { seedKey, password } = req.body;
+      
+      // Require seed key from environment variable or use a secure default
+      const expectedSeedKey = process.env.ADMIN_SEED_KEY || process.env.SESSION_SECRET;
+      if (!expectedSeedKey || seedKey !== expectedSeedKey) {
+        console.log("[SEED] Invalid seed key attempt");
+        return res.status(403).json({ message: "Invalid seed key" });
+      }
+
+      if (!password || password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters" });
+      }
+
+      const adminEmail = ADMIN_EMAIL;
+      const adminName = "管理者";
+
+      // Check if admin already exists
+      const existingAdmin = await storage.getUserByEmail(adminEmail);
+      if (existingAdmin) {
+        // Update to make sure isAdmin is true
+        if (!existingAdmin.isAdmin) {
+          await storage.updateUserAdmin(existingAdmin.id, true);
+          return res.json({ 
+            message: "既存ユーザーを管理者に昇格しました",
+            email: adminEmail 
+          });
+        }
+        return res.json({ 
+          message: "管理者は既に存在します",
+          email: adminEmail 
+        });
+      }
+
+      // Create admin user with provided password
+      const hashedPassword = await hashPassword(password);
+      const admin = await storage.createUser({
+        email: adminEmail,
+        password: hashedPassword,
+        name: adminName,
+      });
+      
+      // Set as admin
+      await storage.updateUserAdmin(admin.id, true);
+
+      console.log("[SEED] Admin user created:", adminEmail);
+      res.json({ 
+        message: "管理者ユーザーを作成しました",
+        email: adminEmail
+      });
+    } catch (error) {
+      console.error("[SEED] Error:", error);
+      res.status(500).json({ message: "管理者の作成に失敗しました" });
+    }
+  });
+
   // Subjects routes (global - shared by all users, admin-only for create/edit/delete)
   app.get("/api/subjects", requireAuth, async (req, res) => {
     try {

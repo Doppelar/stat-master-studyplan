@@ -26,6 +26,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserAdmin(id: string, isAdmin: boolean): Promise<void>;
 
   // Subjects (global - shared by all users)
   getAllSubjects(userId: string): Promise<SubjectWithStats[]>;
@@ -76,6 +77,10 @@ export class DatabaseStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async updateUserAdmin(id: string, isAdmin: boolean): Promise<void> {
+    await db.update(users).set({ isAdmin }).where(eq(users.id, id));
   }
 
   // Subjects (global - shared by all users)
