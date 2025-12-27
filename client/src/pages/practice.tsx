@@ -1,0 +1,340 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Link, useRoute } from "wouter";
+import type { Subject, QuestionWithChoices, Choice } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  XCircle,
+  ExternalLink,
+  ArrowRight,
+  RotateCcw,
+  Home,
+} from "lucide-react";
+
+type AnswerState = {
+  selectedChoiceId: string | null;
+  isAnswered: boolean;
+  isCorrect: boolean | null;
+};
+
+export default function PracticePage() {
+  const [, params] = useRoute("/subjects/:id/practice");
+  const { toast } = useToast();
+  const subjectId = params?.id;
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answerState, setAnswerState] = useState<AnswerState>({
+    selectedChoiceId: null,
+    isAnswered: false,
+    isCorrect: null,
+  });
+  const [correctCount, setCorrectCount] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(0);
+
+  const { data: subject, isLoading: subjectLoading } = useQuery<Subject>({
+    queryKey: ["/api/subjects", subjectId],
+    enabled: !!subjectId,
+  });
+
+  const { data: questions, isLoading: questionsLoading } = useQuery<QuestionWithChoices[]>({
+    queryKey: ["/api/subjects", subjectId, "questions"],
+    enabled: !!subjectId,
+  });
+
+  const submitAnswerMutation = useMutation({
+    mutationFn: (data: { questionId: string; selectedChoiceId: string; isCorrect: boolean }) =>
+      apiRequest("POST", "/api/answers", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/progress/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: error.message,
+      });
+    },
+  });
+
+  const currentQuestion = questions?.[currentIndex];
+  const isComplete = questions && currentIndex >= questions.length;
+  const progressPercent = questions ? (answeredCount / questions.length) * 100 : 0;
+
+  function handleSelectChoice(choice: Choice) {
+    if (answerState.isAnswered) return;
+
+    const isCorrect = choice.isCorrect;
+    setAnswerState({
+      selectedChoiceId: choice.id,
+      isAnswered: true,
+      isCorrect,
+    });
+    setAnsweredCount((prev) => prev + 1);
+    if (isCorrect) {
+      setCorrectCount((prev) => prev + 1);
+    }
+
+    submitAnswerMutation.mutate({
+      questionId: currentQuestion!.id,
+      selectedChoiceId: choice.id,
+      isCorrect,
+    });
+  }
+
+  function handleNext() {
+    setCurrentIndex((prev) => prev + 1);
+    setAnswerState({
+      selectedChoiceId: null,
+      isAnswered: false,
+      isCorrect: null,
+    });
+  }
+
+  function handleRestart() {
+    setCurrentIndex(0);
+    setAnswerState({
+      selectedChoiceId: null,
+      isAnswered: false,
+      isCorrect: null,
+    });
+    setCorrectCount(0);
+    setAnsweredCount(0);
+  }
+
+  const isLoading = subjectLoading || questionsLoading;
+
+  if (isLoading) {
+    return (
+      <div className="p-6 md:p-8 space-y-6 max-w-3xl mx-auto">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-2 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!subject || !questions || questions.length === 0) {
+    return (
+      <div className="p-6 md:p-8 text-center">
+        <p>問題が見つかりません</p>
+        <Link href="/subjects">
+          <Button className="mt-4">教科一覧に戻る</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  if (isComplete) {
+    const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
+
+    return (
+      <div className="p-6 md:p-8 max-w-3xl mx-auto">
+        <Card>
+          <CardContent className="p-8 md:p-12 text-center">
+            <div className="mx-auto w-20 h-20 bg-chart-2/10 rounded-full flex items-center justify-center mb-6">
+              <CheckCircle2 className="w-10 h-10 text-chart-2" />
+            </div>
+            <h1 className="text-3xl font-bold mb-2" data-testid="text-complete">学習完了!</h1>
+            <p className="text-muted-foreground mb-8">
+              お疲れ様でした。本日の学習結果です。
+            </p>
+
+            <div className="grid grid-cols-3 gap-4 mb-8">
+              <div className="p-4 bg-muted/50 rounded-lg">
+                <div className="text-3xl font-bold text-primary" data-testid="text-total-count">
+                  {answeredCount}
+                </div>
+                <div className="text-sm text-muted-foreground">回答数</div>
+              </div>
+              <div className="p-4 bg-muted/50 rounded-lg">
+                <div className="text-3xl font-bold text-chart-2" data-testid="text-correct-count">
+                  {correctCount}
+                </div>
+                <div className="text-sm text-muted-foreground">正解数</div>
+              </div>
+              <div className="p-4 bg-muted/50 rounded-lg">
+                <div className="text-3xl font-bold" data-testid="text-accuracy">
+                  {accuracy}%
+                </div>
+                <div className="text-sm text-muted-foreground">正答率</div>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Button onClick={handleRestart} variant="outline" data-testid="button-restart">
+                <RotateCcw className="w-4 h-4 mr-2" />
+                もう一度学習する
+              </Button>
+              <Link href="/subjects">
+                <Button data-testid="button-back-to-subjects">
+                  <Home className="w-4 h-4 mr-2" />
+                  教科一覧に戻る
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 md:p-8 space-y-6 max-w-3xl mx-auto">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <Link
+            href={`/subjects/${subjectId}`}
+            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-2"
+          >
+            <ArrowLeft className="w-4 h-4 mr-1" />
+            {subject.name}
+          </Link>
+          <h1 className="text-xl font-semibold">
+            問題 {currentIndex + 1} / {questions.length}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-chart-2 font-medium">{correctCount}正解</span>
+          <span className="text-muted-foreground">/</span>
+          <span className="text-muted-foreground">{answeredCount}回答</span>
+        </div>
+      </div>
+
+      <Progress value={progressPercent} className="h-2" />
+
+      <Card data-testid={`card-question-${currentQuestion.id}`}>
+        <CardContent className="p-6 md:p-8">
+          <div className="flex items-center gap-2 mb-4 flex-wrap">
+            <Badge variant="secondary">問{currentIndex + 1}</Badge>
+            {currentQuestion.category && (
+              <Badge variant="outline">{currentQuestion.category}</Badge>
+            )}
+          </div>
+
+          <p className="text-lg md:text-xl font-medium mb-6" data-testid="text-question">
+            {currentQuestion.questionText}
+          </p>
+
+          <div className="space-y-3">
+            {currentQuestion.choices.map((choice, index) => {
+              const isSelected = answerState.selectedChoiceId === choice.id;
+              const showResult = answerState.isAnswered;
+              const isCorrectChoice = choice.isCorrect;
+
+              let buttonClass = "w-full justify-start text-left p-4 h-auto";
+              if (showResult) {
+                if (isCorrectChoice) {
+                  buttonClass += " bg-chart-2/10 border-chart-2 text-chart-2";
+                } else if (isSelected && !isCorrectChoice) {
+                  buttonClass += " bg-destructive/10 border-destructive text-destructive";
+                }
+              }
+
+              return (
+                <Button
+                  key={choice.id}
+                  variant="outline"
+                  className={buttonClass}
+                  onClick={() => handleSelectChoice(choice)}
+                  disabled={answerState.isAnswered}
+                  data-testid={`button-choice-${index}`}
+                >
+                  <span className="mr-3 font-medium">
+                    {String.fromCharCode(65 + index)}.
+                  </span>
+                  <span className="flex-1">{choice.choiceText}</span>
+                  {showResult && isCorrectChoice && (
+                    <CheckCircle2 className="w-5 h-5 ml-2 shrink-0" />
+                  )}
+                  {showResult && isSelected && !isCorrectChoice && (
+                    <XCircle className="w-5 h-5 ml-2 shrink-0" />
+                  )}
+                </Button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {answerState.isAnswered && (
+        <Card
+          className={
+            answerState.isCorrect
+              ? "border-chart-2 bg-chart-2/5"
+              : "border-destructive bg-destructive/5"
+          }
+          data-testid="card-result"
+        >
+          <CardContent className="p-6">
+            <div className="flex items-center gap-3 mb-4">
+              {answerState.isCorrect ? (
+                <>
+                  <CheckCircle2 className="w-6 h-6 text-chart-2" />
+                  <span className="text-lg font-semibold text-chart-2" data-testid="text-correct">
+                    正解!
+                  </span>
+                </>
+              ) : (
+                <>
+                  <XCircle className="w-6 h-6 text-destructive" />
+                  <span className="text-lg font-semibold text-destructive" data-testid="text-incorrect">
+                    不正解
+                  </span>
+                </>
+              )}
+            </div>
+
+            {currentQuestion.explanation && (
+              <div className="mb-4">
+                <h3 className="font-medium mb-2">解説</h3>
+                <p className="text-muted-foreground" data-testid="text-explanation">
+                  {currentQuestion.explanation}
+                </p>
+              </div>
+            )}
+
+            {currentQuestion.referenceUrl && (
+              <a
+                href={currentQuestion.referenceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center text-sm text-primary hover:underline"
+                data-testid="link-reference"
+              >
+                <ExternalLink className="w-4 h-4 mr-1" />
+                参照リンク
+              </a>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {answerState.isAnswered && (
+        <div className="flex justify-end">
+          <Button onClick={handleNext} size="lg" data-testid="button-next">
+            {currentIndex + 1 < questions.length ? (
+              <>
+                次の問題
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </>
+            ) : (
+              <>
+                結果を見る
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

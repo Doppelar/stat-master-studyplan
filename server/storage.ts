@@ -1,38 +1,373 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  users,
+  subjects,
+  questions,
+  choices,
+  answerHistory,
+  type User,
+  type InsertUser,
+  type Subject,
+  type InsertSubject,
+  type Question,
+  type InsertQuestion,
+  type Choice,
+  type InsertChoice,
+  type AnswerHistory,
+  type InsertAnswerHistory,
+  type QuestionWithChoices,
+  type SubjectWithStats,
+  type ProgressStats,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, sql, desc } from "drizzle-orm";
 
 export interface IStorage {
+  // Users
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+
+  // Subjects
+  getSubjectsByUserId(userId: string): Promise<SubjectWithStats[]>;
+  getSubject(id: string): Promise<Subject | undefined>;
+  createSubject(userId: string, subject: InsertSubject): Promise<Subject>;
+  deleteSubject(id: string): Promise<void>;
+
+  // Questions
+  getQuestionsBySubjectId(subjectId: string): Promise<QuestionWithChoices[]>;
+  getQuestion(id: string): Promise<Question | undefined>;
+  createQuestion(
+    subjectId: string,
+    question: InsertQuestion,
+    choices: InsertChoice[]
+  ): Promise<QuestionWithChoices>;
+  updateQuestion(
+    id: string,
+    question: InsertQuestion,
+    choices: InsertChoice[]
+  ): Promise<QuestionWithChoices>;
+  deleteQuestion(id: string): Promise<void>;
+
+  // Answer History
+  createAnswerHistory(
+    userId: string,
+    history: InsertAnswerHistory
+  ): Promise<AnswerHistory>;
+  getHistoryByUserId(
+    userId: string
+  ): Promise<(AnswerHistory & { question: Question & { subjectName?: string } })[]>;
+
+  // Progress Stats
+  getProgressStats(userId: string): Promise<ProgressStats>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
+  // Users
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  // Subjects
+  async getSubjectsByUserId(userId: string): Promise<SubjectWithStats[]> {
+    const userSubjects = await db
+      .select()
+      .from(subjects)
+      .where(eq(subjects.userId, userId))
+      .orderBy(desc(subjects.createdAt));
+
+    const result: SubjectWithStats[] = [];
+
+    for (const subject of userSubjects) {
+      const questionsList = await db
+        .select()
+        .from(questions)
+        .where(eq(questions.subjectId, subject.id));
+
+      const questionIds = questionsList.map((q) => q.id);
+      
+      let answeredCount = 0;
+      let correctCount = 0;
+
+      if (questionIds.length > 0) {
+        const historyResult = await db
+          .select({
+            total: sql<number>`count(*)`,
+            correct: sql<number>`count(*) filter (where ${answerHistory.isCorrect} = true)`,
+          })
+          .from(answerHistory)
+          .where(
+            and(
+              eq(answerHistory.userId, userId),
+              sql`${answerHistory.questionId} = ANY(${questionIds})`
+            )
+          );
+
+        answeredCount = Number(historyResult[0]?.total || 0);
+        correctCount = Number(historyResult[0]?.correct || 0);
+      }
+
+      result.push({
+        ...subject,
+        questionCount: questionsList.length,
+        answeredCount,
+        correctCount,
+      });
+    }
+
+    return result;
+  }
+
+  async getSubject(id: string): Promise<Subject | undefined> {
+    const [subject] = await db
+      .select()
+      .from(subjects)
+      .where(eq(subjects.id, id));
+    return subject || undefined;
+  }
+
+  async createSubject(userId: string, subject: InsertSubject): Promise<Subject> {
+    const [newSubject] = await db
+      .insert(subjects)
+      .values({ ...subject, userId })
+      .returning();
+    return newSubject;
+  }
+
+  async deleteSubject(id: string): Promise<void> {
+    await db.delete(subjects).where(eq(subjects.id, id));
+  }
+
+  // Questions
+  async getQuestionsBySubjectId(subjectId: string): Promise<QuestionWithChoices[]> {
+    const questionsList = await db
+      .select()
+      .from(questions)
+      .where(eq(questions.subjectId, subjectId))
+      .orderBy(questions.createdAt);
+
+    const result: QuestionWithChoices[] = [];
+
+    for (const question of questionsList) {
+      const choicesList = await db
+        .select()
+        .from(choices)
+        .where(eq(choices.questionId, question.id))
+        .orderBy(choices.orderIndex);
+
+      result.push({ ...question, choices: choicesList });
+    }
+
+    return result;
+  }
+
+  async getQuestion(id: string): Promise<Question | undefined> {
+    const [question] = await db
+      .select()
+      .from(questions)
+      .where(eq(questions.id, id));
+    return question || undefined;
+  }
+
+  async createQuestion(
+    subjectId: string,
+    question: InsertQuestion,
+    choicesData: InsertChoice[]
+  ): Promise<QuestionWithChoices> {
+    const [newQuestion] = await db
+      .insert(questions)
+      .values({ ...question, subjectId })
+      .returning();
+
+    const insertedChoices: Choice[] = [];
+
+    for (const choice of choicesData) {
+      const [newChoice] = await db
+        .insert(choices)
+        .values({ ...choice, questionId: newQuestion.id })
+        .returning();
+      insertedChoices.push(newChoice);
+    }
+
+    return { ...newQuestion, choices: insertedChoices };
+  }
+
+  async updateQuestion(
+    id: string,
+    question: InsertQuestion,
+    choicesData: InsertChoice[]
+  ): Promise<QuestionWithChoices> {
+    const [updatedQuestion] = await db
+      .update(questions)
+      .set({
+        questionText: question.questionText,
+        explanation: question.explanation,
+        referenceUrl: question.referenceUrl,
+        category: question.category,
+      })
+      .where(eq(questions.id, id))
+      .returning();
+
+    // Delete existing choices
+    await db.delete(choices).where(eq(choices.questionId, id));
+
+    // Insert new choices
+    const insertedChoices: Choice[] = [];
+    for (const choice of choicesData) {
+      const [newChoice] = await db
+        .insert(choices)
+        .values({ ...choice, questionId: id })
+        .returning();
+      insertedChoices.push(newChoice);
+    }
+
+    return { ...updatedQuestion, choices: insertedChoices };
+  }
+
+  async deleteQuestion(id: string): Promise<void> {
+    await db.delete(questions).where(eq(questions.id, id));
+  }
+
+  // Answer History
+  async createAnswerHistory(
+    userId: string,
+    history: InsertAnswerHistory
+  ): Promise<AnswerHistory> {
+    const [newHistory] = await db
+      .insert(answerHistory)
+      .values({ ...history, userId })
+      .returning();
+    return newHistory;
+  }
+
+  async getHistoryByUserId(
+    userId: string
+  ): Promise<(AnswerHistory & { question: Question & { subjectName?: string } })[]> {
+    const historyList = await db
+      .select()
+      .from(answerHistory)
+      .where(eq(answerHistory.userId, userId))
+      .orderBy(desc(answerHistory.answeredAt))
+      .limit(100);
+
+    const result: (AnswerHistory & { question: Question & { subjectName?: string } })[] = [];
+
+    for (const history of historyList) {
+      const [question] = await db
+        .select()
+        .from(questions)
+        .where(eq(questions.id, history.questionId));
+
+      if (question) {
+        const [subject] = await db
+          .select()
+          .from(subjects)
+          .where(eq(subjects.id, question.subjectId));
+
+        result.push({
+          ...history,
+          question: { ...question, subjectName: subject?.name },
+        });
+      }
+    }
+
+    return result;
+  }
+
+  // Progress Stats
+  async getProgressStats(userId: string): Promise<ProgressStats> {
+    // Get all subjects for user
+    const userSubjects = await db
+      .select()
+      .from(subjects)
+      .where(eq(subjects.userId, userId));
+
+    let totalQuestions = 0;
+    const allQuestionIds: string[] = [];
+
+    for (const subject of userSubjects) {
+      const questionsList = await db
+        .select()
+        .from(questions)
+        .where(eq(questions.subjectId, subject.id));
+
+      totalQuestions += questionsList.length;
+      allQuestionIds.push(...questionsList.map((q) => q.id));
+    }
+
+    // Get answer history stats
+    let totalAnswered = 0;
+    let totalCorrect = 0;
+
+    if (allQuestionIds.length > 0) {
+      const historyResult = await db
+        .select({
+          total: sql<number>`count(*)`,
+          correct: sql<number>`count(*) filter (where ${answerHistory.isCorrect} = true)`,
+        })
+        .from(answerHistory)
+        .where(eq(answerHistory.userId, userId));
+
+      totalAnswered = Number(historyResult[0]?.total || 0);
+      totalCorrect = Number(historyResult[0]?.correct || 0);
+    }
+
+    // Get category stats
+    const categoryStatsMap = new Map<
+      string,
+      { total: number; correct: number }
+    >();
+
+    const historyWithQuestions = await db
+      .select({
+        isCorrect: answerHistory.isCorrect,
+        category: questions.category,
+      })
+      .from(answerHistory)
+      .innerJoin(questions, eq(answerHistory.questionId, questions.id))
+      .where(eq(answerHistory.userId, userId));
+
+    for (const item of historyWithQuestions) {
+      const category = item.category || "未分類";
+      const existing = categoryStatsMap.get(category) || { total: 0, correct: 0 };
+      existing.total += 1;
+      if (item.isCorrect) {
+        existing.correct += 1;
+      }
+      categoryStatsMap.set(category, existing);
+    }
+
+    const categoryStats = Array.from(categoryStatsMap.entries()).map(
+      ([category, stats]) => ({
+        category,
+        total: stats.total,
+        correct: stats.correct,
+        accuracy: stats.total > 0 ? (stats.correct / stats.total) * 100 : 0,
+      })
+    );
+
+    // Get recent history
+    const recentHistory = await this.getHistoryByUserId(userId);
+
+    return {
+      totalQuestions,
+      totalAnswered,
+      totalCorrect,
+      accuracyRate: totalAnswered > 0 ? (totalCorrect / totalAnswered) * 100 : 0,
+      categoryStats,
+      recentHistory: recentHistory.slice(0, 20),
+    };
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
