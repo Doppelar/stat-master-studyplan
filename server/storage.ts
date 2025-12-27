@@ -212,6 +212,7 @@ export class DatabaseStorage implements IStorage {
       .update(questions)
       .set({
         questionText: question.questionText,
+        imageUrl: question.imageUrl,
         explanation: question.explanation,
         referenceUrl: question.referenceUrl,
         category: question.category,
