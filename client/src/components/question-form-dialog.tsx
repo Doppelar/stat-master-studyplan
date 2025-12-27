@@ -1,0 +1,483 @@
+import { useState, useRef, useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { insertQuestionSchema, type QuestionWithChoices } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUpload } from "@/hooks/use-upload";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, Loader2, X, ImagePlus } from "lucide-react";
+
+const questionFormSchema = insertQuestionSchema.extend({
+  choices: z.array(
+    z.object({
+      choiceText: z.string().min(1, "選択肢を入力してください"),
+      isCorrect: z.boolean().default(false),
+    })
+  ).min(2, "選択肢は2つ以上必要です"),
+  correctIndex: z.number().min(0, "正解を選択してください"),
+});
+
+type QuestionFormData = z.infer<typeof questionFormSchema>;
+
+interface QuestionFormDialogProps {
+  subjectId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  editingQuestion?: QuestionWithChoices | null;
+}
+
+export function QuestionFormDialog({
+  subjectId,
+  open,
+  onOpenChange,
+  editingQuestion,
+}: QuestionFormDialogProps) {
+  const { toast } = useToast();
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const isEditing = !!editingQuestion;
+
+  const form = useForm<QuestionFormData>({
+    resolver: zodResolver(questionFormSchema),
+    defaultValues: {
+      questionText: "",
+      imageUrl: "",
+      explanation: "",
+      referenceUrl: "",
+      category: "",
+      choices: [
+        { choiceText: "", isCorrect: true },
+        { choiceText: "", isCorrect: false },
+      ],
+      correctIndex: 0,
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "choices",
+  });
+
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setUploadedImageUrl(response.objectPath);
+      form.setValue("imageUrl", response.objectPath);
+      toast({ title: "画像をアップロードしました" });
+    },
+    onError: (error) => {
+      toast({
+        variant: "destructive",
+        title: "アップロードエラー",
+        description: error.message,
+      });
+    },
+  });
+
+  // Reset form when dialog opens with editing question
+  useEffect(() => {
+    if (open && editingQuestion) {
+      const correctIndex = editingQuestion.choices.findIndex((c) => c.isCorrect);
+      form.reset({
+        questionText: editingQuestion.questionText,
+        imageUrl: editingQuestion.imageUrl || "",
+        explanation: editingQuestion.explanation || "",
+        referenceUrl: editingQuestion.referenceUrl || "",
+        category: editingQuestion.category || "",
+        choices: editingQuestion.choices.map((c) => ({
+          choiceText: c.choiceText,
+          isCorrect: c.isCorrect,
+        })),
+        correctIndex: correctIndex >= 0 ? correctIndex : 0,
+      });
+      setUploadedImageUrl(editingQuestion.imageUrl || null);
+    } else if (open && !editingQuestion) {
+      form.reset({
+        questionText: "",
+        imageUrl: "",
+        explanation: "",
+        referenceUrl: "",
+        category: "",
+        choices: [
+          { choiceText: "", isCorrect: true },
+          { choiceText: "", isCorrect: false },
+        ],
+        correctIndex: 0,
+      });
+      setUploadedImageUrl(null);
+    }
+  }, [open, editingQuestion, form]);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        toast({
+          variant: "destructive",
+          title: "エラー",
+          description: "画像ファイルを選択してください",
+        });
+        return;
+      }
+      await uploadFile(file);
+    }
+  };
+
+  const createMutation = useMutation({
+    mutationFn: (data: QuestionFormData) => {
+      const choices = data.choices.map((c, i) => ({
+        ...c,
+        isCorrect: i === data.correctIndex,
+        orderIndex: i,
+      }));
+      return apiRequest("POST", `/api/subjects/${subjectId}/questions`, {
+        ...data,
+        choices,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      onOpenChange(false);
+      toast({ title: "問題を追加しました" });
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: error.message,
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data: QuestionFormData & { id: string }) => {
+      const choices = data.choices.map((c, i) => ({
+        ...c,
+        isCorrect: i === data.correctIndex,
+        orderIndex: i,
+      }));
+      return apiRequest("PUT", `/api/questions/${data.id}`, {
+        ...data,
+        choices,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+      onOpenChange(false);
+      toast({ title: "問題を更新しました" });
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: error.message,
+      });
+    },
+  });
+
+  const handleClose = () => {
+    onOpenChange(false);
+    form.reset();
+    setUploadedImageUrl(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const onSubmit = (data: QuestionFormData) => {
+    if (isEditing && editingQuestion) {
+      updateMutation.mutate({ ...data, id: editingQuestion.id });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            {isEditing ? "問題を編集" : "新しい問題を追加"}
+          </DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="questionText"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>問題文</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="問題文を入力してください"
+                      className="min-h-[100px]"
+                      data-testid="input-question-text"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="imageUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>問題画像（任意）</FormLabel>
+                  <div className="space-y-3">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      ref={fileInputRef}
+                      onChange={handleImageUpload}
+                      className="hidden"
+                      data-testid="input-image-upload"
+                    />
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isUploading}
+                        data-testid="button-upload-image"
+                      >
+                        {isUploading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            アップロード中...
+                          </>
+                        ) : (
+                          <>
+                            <ImagePlus className="w-4 h-4 mr-2" />
+                            画像を選択
+                          </>
+                        )}
+                      </Button>
+                      {(uploadedImageUrl || field.value) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setUploadedImageUrl(null);
+                            field.onChange("");
+                            if (fileInputRef.current) {
+                              fileInputRef.current.value = "";
+                            }
+                          }}
+                          data-testid="button-remove-image"
+                        >
+                          <X className="w-4 h-4 mr-1" />
+                          削除
+                        </Button>
+                      )}
+                    </div>
+                    {(uploadedImageUrl || field.value) && (
+                      <div className="relative border rounded-lg overflow-hidden bg-muted p-2">
+                        <img
+                          src={uploadedImageUrl || field.value || ""}
+                          alt="問題画像プレビュー"
+                          className="max-h-48 object-contain mx-auto"
+                          data-testid="image-preview"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>カテゴリ（任意）</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="例: 確率分布"
+                      data-testid="input-category"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <FormLabel>選択肢</FormLabel>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => append({ choiceText: "", isCorrect: false })}
+                  data-testid="button-add-choice"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  選択肢を追加
+                </Button>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="correctIndex"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <RadioGroup
+                        value={String(field.value)}
+                        onValueChange={(v) => field.onChange(parseInt(v))}
+                        className="space-y-2"
+                      >
+                        {fields.map((item, index) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center gap-2 p-3 rounded-lg border bg-card"
+                          >
+                            <RadioGroupItem
+                              value={String(index)}
+                              id={`choice-${index}`}
+                              data-testid={`radio-choice-${index}`}
+                            />
+                            <FormField
+                              control={form.control}
+                              name={`choices.${index}.choiceText`}
+                              render={({ field: choiceField }) => (
+                                <FormItem className="flex-1">
+                                  <FormControl>
+                                    <Input
+                                      placeholder={`選択肢 ${index + 1}`}
+                                      data-testid={`input-choice-${index}`}
+                                      {...choiceField}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            {fields.length > 2 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  remove(index);
+                                  const currentCorrect = form.getValues("correctIndex");
+                                  if (index === currentCorrect) {
+                                    form.setValue("correctIndex", 0);
+                                  } else if (index < currentCorrect) {
+                                    form.setValue("correctIndex", currentCorrect - 1);
+                                  }
+                                }}
+                                data-testid={`button-remove-choice-${index}`}
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                      </RadioGroup>
+                    </FormControl>
+                    <p className="text-sm text-muted-foreground">
+                      正解の選択肢をクリックして選択してください
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="explanation"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>解説（任意）</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="正解の解説を入力してください"
+                      className="min-h-[80px]"
+                      data-testid="input-explanation"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="referenceUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>参照URL（任意）</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="url"
+                      placeholder="https://..."
+                      data-testid="input-reference-url"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="flex justify-end gap-2 pt-4">
+              <Button type="button" variant="outline" onClick={handleClose}>
+                キャンセル
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending}
+                data-testid="button-submit-question"
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    保存中...
+                  </>
+                ) : isEditing ? (
+                  "更新"
+                ) : (
+                  "追加"
+                )}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
