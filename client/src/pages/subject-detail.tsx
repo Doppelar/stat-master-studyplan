@@ -227,6 +227,12 @@ export default function SubjectDetailPage() {
                         />
                       </div>
                     )}
+                    <div 
+                      className="text-sm text-muted-foreground italic mb-2"
+                      style={{ display: question.instruction ? 'block' : 'none' }}
+                    >
+                      {question.instruction}
+                    </div>
                     <div className="space-y-1">
                       {question.choices.map((choice, choiceIndex) => (
                         <div

@@ -36,6 +36,7 @@ export const questions = pgTable("questions", {
   title: text("title"),
   questionText: text("question_text").notNull(),
   imageUrl: text("image_url"),
+  instruction: text("instruction"),
   explanation: text("explanation"),
   referenceUrl: text("reference_url"),
   category: text("category"),

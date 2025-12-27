@@ -66,6 +66,7 @@ export function QuestionFormDialog({
       title: "",
       questionText: "",
       imageUrl: "",
+      instruction: "",
       explanation: "",
       referenceUrl: "",
       choices: [
@@ -93,6 +94,7 @@ export function QuestionFormDialog({
         title: editingQuestion.title || "",
         questionText: editingQuestion.questionText,
         imageUrl: editingQuestion.imageUrl || "",
+        instruction: editingQuestion.instruction || "",
         explanation: editingQuestion.explanation || "",
         referenceUrl: editingQuestion.referenceUrl || "",
         choices: editingQuestion.choices.map((c) => ({
@@ -109,6 +111,7 @@ export function QuestionFormDialog({
         title: "",
         questionText: "",
         imageUrl: "",
+        instruction: "",
         explanation: "",
         referenceUrl: "",
         choices: [
@@ -381,6 +384,25 @@ export function QuestionFormDialog({
                       />
                     </div>
                   </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="instruction"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>回答方法の指示文（任意）</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="例: 次の選択肢から正しいものを1つ選びなさい。"
+                      className="min-h-[60px]"
+                      data-testid="input-instruction"
+                      {...field}
+                    />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
