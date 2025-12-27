@@ -105,6 +105,42 @@ export async function registerRoutes(
   // Object storage routes for image uploads (protected by auth)
   registerObjectStorageRoutes(app, requireAuth);
 
+  // Health check endpoint for production diagnostics
+  app.get("/api/health", async (req, res) => {
+    try {
+      // Test database connection
+      const result = await pool.query("SELECT NOW() as now, current_database() as db");
+      
+      // Test subjects table exists
+      const tableCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'subjects' LIMIT 5
+      `);
+      
+      // Test questions table has instruction column
+      const instructionCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'questions' AND column_name = 'instruction'
+      `);
+      
+      res.json({
+        status: "ok",
+        timestamp: result.rows[0]?.now,
+        database: result.rows[0]?.db,
+        subjectsColumns: tableCheck.rows.map((r: any) => r.column_name),
+        hasInstructionColumn: instructionCheck.rows.length > 0,
+        env: process.env.NODE_ENV
+      });
+    } catch (error: any) {
+      console.error("[HEALTH] Database connection error:", error);
+      res.status(500).json({
+        status: "error",
+        error: error?.message,
+        env: process.env.NODE_ENV
+      });
+    }
+  });
+
   // Auth routes
   app.post("/api/auth/register", async (req, res) => {
     try {
@@ -316,11 +352,17 @@ export async function registerRoutes(
   // Subjects routes (global - shared by all users, admin-only for create/edit/delete)
   app.get("/api/subjects", requireAuth, async (req, res) => {
     try {
+      console.log("[GET /api/subjects] userId:", req.session.userId);
       const subjects = await storage.getAllSubjects(req.session.userId!);
       res.json(subjects);
-    } catch (error) {
-      console.error("Get subjects error:", error);
-      res.status(500).json({ message: "教科の取得に失敗しました" });
+    } catch (error: any) {
+      console.error("[GET /api/subjects] Error:", error);
+      console.error("[GET /api/subjects] Message:", error?.message);
+      console.error("[GET /api/subjects] Stack:", error?.stack);
+      res.status(500).json({ 
+        message: "教科の取得に失敗しました", 
+        error: error?.message || "Unknown error" 
+      });
     }
   });
 
