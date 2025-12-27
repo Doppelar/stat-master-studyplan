@@ -79,20 +79,7 @@ export function QuestionFormDialog({
     name: "choices",
   });
 
-  const { uploadFile, isUploading } = useUpload({
-    onSuccess: (response) => {
-      setUploadedImageUrl(response.objectPath);
-      form.setValue("imageUrl", response.objectPath);
-      toast({ title: "画像をアップロードしました" });
-    },
-    onError: (error) => {
-      toast({
-        variant: "destructive",
-        title: "アップロードエラー",
-        description: error.message,
-      });
-    },
-  });
+  const { uploadFile, isUploading } = useUpload({});
 
   // Reset form when dialog opens with editing question
   useEffect(() => {
@@ -130,16 +117,34 @@ export function QuestionFormDialog({
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith("image/")) {
-        toast({
-          variant: "destructive",
-          title: "エラー",
-          description: "画像ファイルを選択してください",
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: "画像ファイルを選択してください",
+      });
+      return;
+    }
+
+    try {
+      const response = await uploadFile(file);
+      if (response) {
+        // Use requestAnimationFrame to defer state updates and avoid DOM conflicts
+        requestAnimationFrame(() => {
+          setUploadedImageUrl(response.objectPath);
+          form.setValue("imageUrl", response.objectPath);
+          toast({ title: "画像をアップロードしました" });
         });
-        return;
       }
-      await uploadFile(file);
+    } catch (error) {
+      // Show toast only, no navigation or dialog close
+      toast({
+        variant: "destructive",
+        title: "アップロードエラー",
+        description: error instanceof Error ? error.message : "画像のアップロードに失敗しました",
+      });
     }
   };
 
