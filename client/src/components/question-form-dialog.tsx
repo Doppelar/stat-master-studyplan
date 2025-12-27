@@ -394,7 +394,7 @@ export function QuestionFormDialog({
               name="instruction"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>回答方法の指示文（任意）</FormLabel>
+                  <FormLabel>解答方法の指示文（任意）</FormLabel>
                   <FormControl>
                     <Textarea
                       placeholder="例: 次の選択肢から正しいものを1つ選びなさい。"
