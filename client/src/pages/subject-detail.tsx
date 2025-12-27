@@ -356,11 +356,15 @@ export default function SubjectDetailPage() {
         <Dialog
           open={isDialogOpen}
           onOpenChange={(open) => {
-            if (!open) closeDialogs();
-            else setIsAddDialogOpen(true);
+            if (!open) {
+              closeDialogs();
+            }
           }}
         >
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent 
+            key={editingQuestion ? `edit-${editingQuestion.id}` : "add"}
+            className="max-w-2xl max-h-[90vh] overflow-y-auto"
+          >
             <DialogHeader>
               <DialogTitle>
                 {editingQuestion ? "問題を編集" : "新しい問題を追加"}
