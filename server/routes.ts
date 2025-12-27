@@ -69,6 +69,7 @@ export async function registerRoutes(
   // Session middleware
   app.use(
     session({
+      name: "quiz.sid",
       secret: process.env.SESSION_SECRET || "quiz-master-secret-key",
       resave: false,
       saveUninitialized: false,
@@ -76,14 +77,15 @@ export async function registerRoutes(
         maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
         secure: process.env.NODE_ENV === "production",
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === "production" ? "lax" : "lax",
+        sameSite: "lax",
+        path: "/",
       },
       store: new PgStore({
         pool: pool,
         tableName: "session",
         createTableIfMissing: true,
       }),
-      proxy: process.env.NODE_ENV === "production",
+      proxy: true,
     })
   );
 
@@ -107,8 +109,15 @@ export async function registerRoutes(
       });
 
       req.session.userId = user.id;
-
-      res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+      
+      // Ensure session is saved before responding
+      req.session.save((err) => {
+        if (err) {
+          console.error("Session save error:", err);
+          return res.status(500).json({ message: "セッションの保存に失敗しました" });
+        }
+        res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+      });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: error.errors[0].message });
@@ -133,8 +142,15 @@ export async function registerRoutes(
       }
 
       req.session.userId = user.id;
-
-      res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+      
+      // Ensure session is saved before responding
+      req.session.save((err) => {
+        if (err) {
+          console.error("Session save error:", err);
+          return res.status(500).json({ message: "セッションの保存に失敗しました" });
+        }
+        res.json({ user: { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin } });
+      });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: error.errors[0].message });
