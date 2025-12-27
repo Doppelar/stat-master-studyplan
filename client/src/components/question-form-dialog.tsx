@@ -284,35 +284,36 @@ export function QuestionFormDialog({
                           </>
                         )}
                       </Button>
-                      {(uploadedImageUrl || field.value) && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setUploadedImageUrl(null);
-                            field.onChange("");
-                            if (fileInputRef.current) {
-                              fileInputRef.current.value = "";
-                            }
-                          }}
-                          data-testid="button-remove-image"
-                        >
-                          <X className="w-4 h-4 mr-1" />
-                          削除
-                        </Button>
-                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setUploadedImageUrl(null);
+                          field.onChange("");
+                          if (fileInputRef.current) {
+                            fileInputRef.current.value = "";
+                          }
+                        }}
+                        data-testid="button-remove-image"
+                        style={{ visibility: (uploadedImageUrl || field.value) ? 'visible' : 'hidden' }}
+                      >
+                        <X className="w-4 h-4 mr-1" />
+                        削除
+                      </Button>
                     </div>
-                    {(uploadedImageUrl || field.value) && (
-                      <div className="relative border rounded-lg overflow-hidden bg-muted p-2">
-                        <img
-                          src={uploadedImageUrl || field.value || ""}
-                          alt="問題画像プレビュー"
-                          className="max-h-48 object-contain mx-auto"
-                          data-testid="image-preview"
-                        />
-                      </div>
-                    )}
+                    <div 
+                      className="relative border rounded-lg overflow-hidden bg-muted p-2"
+                      style={{ display: (uploadedImageUrl || field.value) ? 'block' : 'none' }}
+                    >
+                      <img
+                        src={uploadedImageUrl || field.value || "/placeholder.png"}
+                        alt="問題画像プレビュー"
+                        className="max-h-48 object-contain mx-auto"
+                        data-testid="image-preview"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    </div>
                   </div>
                   <FormMessage />
                 </FormItem>
