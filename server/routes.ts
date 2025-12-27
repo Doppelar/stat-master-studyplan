@@ -73,12 +73,14 @@ export async function registerRoutes(
       saveUninitialized: false,
       cookie: {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
-        secure: false,
+        secure: process.env.NODE_ENV === "production",
         httpOnly: true,
+        sameSite: process.env.NODE_ENV === "production" ? "lax" : "lax",
       },
       store: new MemoryStore({
         checkPeriod: 86400000,
       }),
+      proxy: process.env.NODE_ENV === "production",
     })
   );
 
