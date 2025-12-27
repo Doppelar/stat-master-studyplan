@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import cors from "cors";
-import { pool } from "./db";
+import { pool, checkSchemaStatus, schemaStatus } from "./db";
 import { storage } from "./storage";
 import {
   insertUserSchema,
@@ -68,6 +68,9 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   const isProduction = process.env.NODE_ENV === "production";
+  
+  // Check schema status on startup
+  await checkSchemaStatus();
   
   // CORS middleware for production (cross-origin cookie support)
   if (isProduction) {

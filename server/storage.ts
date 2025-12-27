@@ -18,7 +18,7 @@ import {
   type SubjectWithStats,
   type ProgressStats,
 } from "@shared/schema";
-import { db } from "./db";
+import { db, pool, schemaStatus } from "./db";
 import { eq, and, sql, desc, inArray } from "drizzle-orm";
 
 export interface IStorage {
@@ -83,6 +83,32 @@ export class DatabaseStorage implements IStorage {
     await db.update(users).set({ isAdmin }).where(eq(users.id, id));
   }
 
+  // Helper to get questions using raw SQL (handles missing columns)
+  private async getQuestionsRaw(whereClause: string, params: any[] = []): Promise<Question[]> {
+    // Build column list based on what exists
+    let columns = "id, subject_id, question_text, image_url, explanation, reference_url, category, created_at";
+    if (schemaStatus.questionsHasInstruction) columns += ", instruction";
+    if (schemaStatus.questionsHasQuestionNumber) columns += ", question_number";
+    if (schemaStatus.questionsHasTitle) columns += ", title";
+
+    const query = `SELECT ${columns} FROM questions ${whereClause}`;
+    const result = await pool.query(query, params);
+    
+    return result.rows.map((row: any) => ({
+      id: row.id,
+      subjectId: row.subject_id,
+      questionNumber: row.question_number ?? 1,
+      title: row.title ?? null,
+      questionText: row.question_text,
+      imageUrl: row.image_url,
+      instruction: row.instruction ?? null,
+      explanation: row.explanation,
+      referenceUrl: row.reference_url,
+      category: row.category,
+      createdAt: row.created_at,
+    }));
+  }
+
   // Subjects (global - shared by all users)
   async getAllSubjects(userId: string): Promise<SubjectWithStats[]> {
     // Get all subjects (not filtered by user)
@@ -94,10 +120,11 @@ export class DatabaseStorage implements IStorage {
     const result: SubjectWithStats[] = [];
 
     for (const subject of allSubjects) {
-      const questionsList = await db
-        .select()
-        .from(questions)
-        .where(eq(questions.subjectId, subject.id));
+      // Use raw SQL to query questions (handles missing columns)
+      const questionsList = await this.getQuestionsRaw(
+        "WHERE subject_id = $1",
+        [subject.id]
+      );
 
       const questionIds = questionsList.map((q) => q.id);
       
@@ -156,11 +183,10 @@ export class DatabaseStorage implements IStorage {
 
   // Questions
   async getQuestionsBySubjectId(subjectId: string): Promise<QuestionWithChoices[]> {
-    const questionsList = await db
-      .select()
-      .from(questions)
-      .where(eq(questions.subjectId, subjectId))
-      .orderBy(questions.createdAt);
+    const questionsList = await this.getQuestionsRaw(
+      "WHERE subject_id = $1 ORDER BY created_at",
+      [subjectId]
+    );
 
     const result: QuestionWithChoices[] = [];
 
@@ -178,11 +204,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getQuestion(id: string): Promise<Question | undefined> {
-    const [question] = await db
-      .select()
-      .from(questions)
-      .where(eq(questions.id, id));
-    return question || undefined;
+    const questionsList = await this.getQuestionsRaw(
+      "WHERE id = $1",
+      [id]
+    );
+    return questionsList[0] || undefined;
   }
 
   async createQuestion(
@@ -190,10 +216,31 @@ export class DatabaseStorage implements IStorage {
     question: InsertQuestion,
     choicesData: InsertChoice[]
   ): Promise<QuestionWithChoices> {
-    const [newQuestion] = await db
-      .insert(questions)
-      .values({ ...question, subjectId })
-      .returning();
+    // Build dynamic insert query based on available columns
+    const columns = ["subject_id", "question_text", "image_url", "explanation", "reference_url", "category"];
+    const values = [subjectId, question.questionText, question.imageUrl, question.explanation, question.referenceUrl, question.category];
+    
+    if (schemaStatus.questionsHasInstruction) {
+      columns.push("instruction");
+      values.push(question.instruction);
+    }
+    if (schemaStatus.questionsHasQuestionNumber) {
+      columns.push("question_number");
+      values.push(question.questionNumber as any);
+    }
+    if (schemaStatus.questionsHasTitle) {
+      columns.push("title");
+      values.push(question.title);
+    }
+
+    const placeholders = values.map((_, i) => `$${i + 1}`).join(", ");
+    const insertQuery = `INSERT INTO questions (${columns.join(", ")}) VALUES (${placeholders}) RETURNING id`;
+    const insertResult = await pool.query(insertQuery, values);
+    const newQuestionId = insertResult.rows[0].id;
+
+    // Fetch the created question using raw SQL
+    const questionsList = await this.getQuestionsRaw("WHERE id = $1", [newQuestionId]);
+    const newQuestion = questionsList[0];
 
     const insertedChoices: Choice[] = [];
 
@@ -213,20 +260,39 @@ export class DatabaseStorage implements IStorage {
     question: InsertQuestion,
     choicesData: InsertChoice[]
   ): Promise<QuestionWithChoices> {
-    const [updatedQuestion] = await db
-      .update(questions)
-      .set({
-        questionNumber: question.questionNumber,
-        title: question.title,
-        questionText: question.questionText,
-        imageUrl: question.imageUrl,
-        instruction: question.instruction,
-        explanation: question.explanation,
-        referenceUrl: question.referenceUrl,
-        category: question.category,
-      })
-      .where(eq(questions.id, id))
-      .returning();
+    // Build dynamic update query based on available columns
+    const setClauses = [
+      "question_text = $2",
+      "image_url = $3",
+      "explanation = $4",
+      "reference_url = $5",
+      "category = $6"
+    ];
+    const values: any[] = [id, question.questionText, question.imageUrl, question.explanation, question.referenceUrl, question.category];
+    let paramIndex = 7;
+
+    if (schemaStatus.questionsHasInstruction) {
+      setClauses.push(`instruction = $${paramIndex}`);
+      values.push(question.instruction);
+      paramIndex++;
+    }
+    if (schemaStatus.questionsHasQuestionNumber) {
+      setClauses.push(`question_number = $${paramIndex}`);
+      values.push(question.questionNumber);
+      paramIndex++;
+    }
+    if (schemaStatus.questionsHasTitle) {
+      setClauses.push(`title = $${paramIndex}`);
+      values.push(question.title);
+      paramIndex++;
+    }
+
+    const updateQuery = `UPDATE questions SET ${setClauses.join(", ")} WHERE id = $1`;
+    await pool.query(updateQuery, values);
+
+    // Fetch the updated question using raw SQL
+    const questionsList = await this.getQuestionsRaw("WHERE id = $1", [id]);
+    const updatedQuestion = questionsList[0];
 
     // Delete existing choices
     await db.delete(choices).where(eq(choices.questionId, id));
@@ -273,10 +339,12 @@ export class DatabaseStorage implements IStorage {
     const result: (AnswerHistory & { question: Question & { subjectName?: string } })[] = [];
 
     for (const history of historyList) {
-      const [question] = await db
-        .select()
-        .from(questions)
-        .where(eq(questions.id, history.questionId));
+      // Use raw SQL for questions to handle missing columns
+      const questionsList = await this.getQuestionsRaw(
+        "WHERE id = $1",
+        [history.questionId]
+      );
+      const question = questionsList[0];
 
       if (question) {
         const [subject] = await db
@@ -306,10 +374,11 @@ export class DatabaseStorage implements IStorage {
     const subjectStats: ProgressStats["subjectStats"] = [];
 
     for (const subject of allSubjects) {
-      const questionsList = await db
-        .select()
-        .from(questions)
-        .where(eq(questions.subjectId, subject.id));
+      // Use raw SQL for questions to handle missing columns
+      const questionsList = await this.getQuestionsRaw(
+        "WHERE subject_id = $1",
+        [subject.id]
+      );
 
       const subjectQuestionIds = questionsList.map((q) => q.id);
       totalQuestions += questionsList.length;
@@ -364,26 +433,26 @@ export class DatabaseStorage implements IStorage {
       totalCorrect = Number(historyResult[0]?.correct || 0);
     }
 
-    // Get category stats
+    // Get category stats using raw SQL to handle missing columns
     const categoryStatsMap = new Map<
       string,
       { total: number; correct: number }
     >();
 
-    const historyWithQuestions = await db
-      .select({
-        isCorrect: answerHistory.isCorrect,
-        category: questions.category,
-      })
-      .from(answerHistory)
-      .innerJoin(questions, eq(answerHistory.questionId, questions.id))
-      .where(eq(answerHistory.userId, userId));
+    // Use raw SQL for the join to only select columns that exist
+    const categoryQuery = `
+      SELECT ah.is_correct, q.category
+      FROM answer_history ah
+      INNER JOIN questions q ON ah.question_id = q.id
+      WHERE ah.user_id = $1
+    `;
+    const categoryResult = await pool.query(categoryQuery, [userId]);
 
-    for (const item of historyWithQuestions) {
+    for (const item of categoryResult.rows) {
       const category = item.category || "未分類";
       const existing = categoryStatsMap.get(category) || { total: 0, correct: 0 };
       existing.total += 1;
-      if (item.isCorrect) {
+      if (item.is_correct) {
         existing.correct += 1;
       }
       categoryStatsMap.set(category, existing);
