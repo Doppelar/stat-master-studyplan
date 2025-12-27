@@ -122,6 +122,16 @@ export async function registerRoutes(
         SELECT column_name FROM information_schema.columns 
         WHERE table_name = 'questions' AND column_name = 'instruction'
       `);
+
+      // Check for other missing columns
+      const questionNumberCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'questions' AND column_name = 'question_number'
+      `);
+      const titleCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'questions' AND column_name = 'title'
+      `);
       
       res.json({
         status: "ok",
@@ -129,6 +139,8 @@ export async function registerRoutes(
         database: result.rows[0]?.db,
         subjectsColumns: tableCheck.rows.map((r: any) => r.column_name),
         hasInstructionColumn: instructionCheck.rows.length > 0,
+        hasQuestionNumberColumn: questionNumberCheck.rows.length > 0,
+        hasTitleColumn: titleCheck.rows.length > 0,
         env: process.env.NODE_ENV
       });
     } catch (error: any) {
@@ -137,6 +149,56 @@ export async function registerRoutes(
         status: "error",
         error: error?.message,
         env: process.env.NODE_ENV
+      });
+    }
+  });
+
+  // Migration endpoint to add missing columns (admin only)
+  app.post("/api/migrate", requireAdmin, async (req, res) => {
+    try {
+
+      const migrations: string[] = [];
+
+      // Check and add instruction column
+      const instructionCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'questions' AND column_name = 'instruction'
+      `);
+      if (instructionCheck.rows.length === 0) {
+        await pool.query(`ALTER TABLE questions ADD COLUMN instruction text`);
+        migrations.push("Added instruction column");
+      }
+
+      // Check and add question_number column
+      const questionNumberCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'questions' AND column_name = 'question_number'
+      `);
+      if (questionNumberCheck.rows.length === 0) {
+        await pool.query(`ALTER TABLE questions ADD COLUMN question_number integer DEFAULT 1`);
+        migrations.push("Added question_number column");
+      }
+
+      // Check and add title column
+      const titleCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'questions' AND column_name = 'title'
+      `);
+      if (titleCheck.rows.length === 0) {
+        await pool.query(`ALTER TABLE questions ADD COLUMN title text`);
+        migrations.push("Added title column");
+      }
+
+      res.json({
+        status: "ok",
+        migrations: migrations.length > 0 ? migrations : ["No migrations needed"],
+        env: process.env.NODE_ENV
+      });
+    } catch (error: any) {
+      console.error("[MIGRATE] Error:", error);
+      res.status(500).json({
+        status: "error",
+        error: error?.message
       });
     }
   });
