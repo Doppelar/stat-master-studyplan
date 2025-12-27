@@ -61,11 +61,13 @@ export function QuestionFormDialog({
   const form = useForm<QuestionFormData>({
     resolver: zodResolver(questionFormSchema),
     defaultValues: {
+      category: "",
+      questionNumber: 1,
+      title: "",
       questionText: "",
       imageUrl: "",
       explanation: "",
       referenceUrl: "",
-      category: "",
       choices: [
         { choiceText: "", isCorrect: true },
         { choiceText: "", isCorrect: false },
@@ -86,11 +88,13 @@ export function QuestionFormDialog({
     if (open && editingQuestion) {
       const correctIndex = editingQuestion.choices.findIndex((c) => c.isCorrect);
       form.reset({
+        category: editingQuestion.category || "",
+        questionNumber: editingQuestion.questionNumber || 1,
+        title: editingQuestion.title || "",
         questionText: editingQuestion.questionText,
         imageUrl: editingQuestion.imageUrl || "",
         explanation: editingQuestion.explanation || "",
         referenceUrl: editingQuestion.referenceUrl || "",
-        category: editingQuestion.category || "",
         choices: editingQuestion.choices.map((c) => ({
           choiceText: c.choiceText,
           isCorrect: c.isCorrect,
@@ -100,11 +104,13 @@ export function QuestionFormDialog({
       setUploadedImageUrl(editingQuestion.imageUrl || null);
     } else if (open && !editingQuestion) {
       form.reset({
+        category: "",
+        questionNumber: 1,
+        title: "",
         questionText: "",
         imageUrl: "",
         explanation: "",
         referenceUrl: "",
-        category: "",
         choices: [
           { choiceText: "", isCorrect: true },
           { choiceText: "", isCorrect: false },
@@ -232,6 +238,66 @@ export function QuestionFormDialog({
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>カテゴリ（任意）</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="例: 確率分布"
+                      data-testid="input-category"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="questionNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>問題番号</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={1}
+                        placeholder="1"
+                        data-testid="input-question-number"
+                        {...field}
+                        value={field.value || ""}
+                        onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : undefined)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>タイトル（任意）</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="例: 相対度数の計算"
+                        data-testid="input-title"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
               name="questionText"
               render={({ field }) => (
                 <FormItem>
@@ -315,24 +381,6 @@ export function QuestionFormDialog({
                       />
                     </div>
                   </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="category"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>カテゴリ（任意）</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="例: 確率分布"
-                      data-testid="input-category"
-                      {...field}
-                    />
-                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
