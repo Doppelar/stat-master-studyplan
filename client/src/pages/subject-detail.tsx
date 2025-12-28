@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useRoute, useLocation } from "wouter";
-import { type Subject, type QuestionWithChoices } from "@shared/schema";
+import { type Subject, type QuestionWithChoices, type ChoiceLabelStyle, CHOICE_LABEL_STYLES } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import { Card, CardContent } from "@/components/ui/card";
@@ -234,22 +234,26 @@ export default function SubjectDetailPage() {
                       {question.instruction}
                     </div>
                     <div className="space-y-1">
-                      {question.choices.map((choice, choiceIndex) => (
-                        <div
-                          key={choice.id}
-                          className={`text-sm flex items-center gap-2 ${
-                            choice.isCorrect ? "text-chart-2 font-medium" : "text-muted-foreground"
-                          }`}
-                        >
-                          <span>{String.fromCharCode(65 + choiceIndex)}.</span>
-                          <span>{choice.choiceText}</span>
-                          {choice.isCorrect && (
-                            <span className="text-xs px-1.5 py-0.5 bg-chart-2/10 rounded">
-                              正解
-                            </span>
-                          )}
-                        </div>
-                      ))}
+                      {(() => {
+                        const labelStyle = (question.choiceLabelStyle as ChoiceLabelStyle) || "alphabet";
+                        const labels = CHOICE_LABEL_STYLES[labelStyle] || CHOICE_LABEL_STYLES.alphabet;
+                        return question.choices.map((choice, choiceIndex) => (
+                          <div
+                            key={choice.id}
+                            className={`text-sm flex items-center gap-2 ${
+                              choice.isCorrect ? "text-chart-2 font-medium" : "text-muted-foreground"
+                            }`}
+                          >
+                            <span>{labels[choiceIndex] || choiceIndex + 1}.</span>
+                            <span>{choice.choiceText}</span>
+                            {choice.isCorrect && (
+                              <span className="text-xs px-1.5 py-0.5 bg-chart-2/10 rounded">
+                                正解
+                              </span>
+                            )}
+                          </div>
+                        ));
+                      })()}
                     </div>
                     <div 
                       className="mt-4 p-3 rounded-lg bg-muted/50 border"
