@@ -1,0 +1,101 @@
+import { InlineMath, BlockMath } from "react-katex";
+
+interface MathTextProps {
+  text: string | null | undefined;
+  className?: string;
+}
+
+type Segment =
+  | { type: "text"; content: string }
+  | { type: "inline"; content: string }
+  | { type: "block"; content: string };
+
+function parseText(text: string): Segment[] {
+  const segments: Segment[] = [];
+  let remaining = text;
+
+  while (remaining.length > 0) {
+    const blockStart = remaining.indexOf("$$");
+    const inlineStart = remaining.indexOf("\\(");
+
+    if (blockStart === -1 && inlineStart === -1) {
+      if (remaining) segments.push({ type: "text", content: remaining });
+      break;
+    }
+
+    let nextStart: number;
+    let isBlock: boolean;
+
+    if (blockStart === -1) {
+      nextStart = inlineStart;
+      isBlock = false;
+    } else if (inlineStart === -1) {
+      nextStart = blockStart;
+      isBlock = true;
+    } else {
+      isBlock = blockStart < inlineStart;
+      nextStart = isBlock ? blockStart : inlineStart;
+    }
+
+    if (nextStart > 0) {
+      segments.push({ type: "text", content: remaining.slice(0, nextStart) });
+    }
+
+    if (isBlock) {
+      const endMarker = remaining.indexOf("$$", nextStart + 2);
+      if (endMarker === -1) {
+        segments.push({ type: "text", content: remaining.slice(nextStart) });
+        break;
+      }
+      const mathContent = remaining.slice(nextStart + 2, endMarker);
+      segments.push({ type: "block", content: mathContent });
+      remaining = remaining.slice(endMarker + 2);
+    } else {
+      const endMarker = remaining.indexOf("\\)", nextStart + 2);
+      if (endMarker === -1) {
+        segments.push({ type: "text", content: remaining.slice(nextStart) });
+        break;
+      }
+      const mathContent = remaining.slice(nextStart + 2, endMarker);
+      segments.push({ type: "inline", content: mathContent });
+      remaining = remaining.slice(endMarker + 2);
+    }
+  }
+
+  return segments;
+}
+
+export function MathText({ text, className }: MathTextProps) {
+  if (!text) return null;
+
+  const segments = parseText(text);
+
+  return (
+    <span className={className} style={{ whiteSpace: "pre-wrap" }}>
+      {segments.map((segment, index) => {
+        if (segment.type === "text") {
+          return <span key={index}>{segment.content}</span>;
+        }
+        if (segment.type === "inline") {
+          try {
+            return <InlineMath key={index} math={segment.content} />;
+          } catch {
+            return <span key={index}>\({segment.content}\)</span>;
+          }
+        }
+        if (segment.type === "block") {
+          try {
+            return (
+              <span key={index} style={{ display: "block", textAlign: "center", margin: "0.5em 0" }}>
+                <BlockMath math={segment.content} />
+              </span>
+            );
+          } catch {
+            return <span key={index}>$${segment.content}$$</span>;
+          }
+        }
+        return null;
+      })}
+    </span>
+  );
+}

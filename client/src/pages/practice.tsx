@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Home,
 } from "lucide-react";
+import { MathText } from "@/components/math-text";
 
 type AnswerState = {
   selectedChoiceId: string | null;
@@ -225,9 +226,9 @@ export default function PracticePage() {
             )}
           </div>
 
-          <p className="text-lg md:text-xl font-medium mb-4" data-testid="text-question">
-            {question.questionText}
-          </p>
+          <div className="text-lg md:text-xl font-medium mb-4" data-testid="text-question">
+            <MathText text={question.questionText} />
+          </div>
 
           {(() => {
             const images = question.imageUrls?.length ? question.imageUrls : (question.imageUrl ? [question.imageUrl] : []);
@@ -249,9 +250,9 @@ export default function PracticePage() {
           })()}
 
           {question.instruction && (
-            <p className="text-sm text-muted-foreground italic mb-4" data-testid="text-instruction">
-              {question.instruction}
-            </p>
+            <div className="text-sm text-muted-foreground italic mb-4" data-testid="text-instruction">
+              <MathText text={question.instruction} />
+            </div>
           )}
 
           <div className="space-y-3">
@@ -285,7 +286,7 @@ export default function PracticePage() {
                     <span className="mr-3 font-medium">
                       {labels[index] || index + 1}.
                     </span>
-                    <span className="flex-1">{choice.choiceText}</span>
+                    <span className="flex-1"><MathText text={choice.choiceText} /></span>
                     {showResult && isCorrectChoice && (
                       <CheckCircle2 className="w-5 h-5 ml-2 shrink-0" />
                     )}
@@ -331,9 +332,9 @@ export default function PracticePage() {
             {question.explanation && (
               <div className="mb-4">
                 <h3 className="font-medium mb-2">解説</h3>
-                <p className="text-muted-foreground" data-testid="text-explanation">
-                  {question.explanation}
-                </p>
+                <div className="text-muted-foreground" data-testid="text-explanation">
+                  <MathText text={question.explanation} />
+                </div>
               </div>
             )}
 

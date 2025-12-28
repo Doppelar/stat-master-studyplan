@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CheckCircle2, XCircle, Clock, BookOpen } from "lucide-react";
+import { MathText } from "@/components/math-text";
 
 type HistoryItem = AnswerHistory & {
   question: Question & { subjectName?: string };
@@ -105,9 +106,9 @@ export default function HistoryPage() {
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm line-clamp-2">
-                              {item.question.questionText}
-                            </p>
+                            <div className="text-sm line-clamp-2">
+                              <MathText text={item.question.questionText} />
+                            </div>
                             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                               <span>
                                 {format(new Date(item.answeredAt), "HH:mm")}

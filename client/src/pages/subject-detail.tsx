@@ -28,6 +28,7 @@ import {
   Image,
 } from "lucide-react";
 import { QuestionFormDialog } from "@/components/question-form-dialog";
+import { MathText } from "@/components/math-text";
 
 export default function SubjectDetailPage() {
   const [, params] = useRoute("/subjects/:id");
@@ -217,7 +218,7 @@ export default function SubjectDetailPage() {
                         </span>
                       )}
                     </div>
-                    <p className="font-medium mb-3">{question.questionText}</p>
+                    <div className="font-medium mb-3"><MathText text={question.questionText} /></div>
                     {(() => {
                       const images = question.imageUrls?.length ? question.imageUrls : (question.imageUrl ? [question.imageUrl] : []);
                       if (images.length === 0) return null;
@@ -239,7 +240,7 @@ export default function SubjectDetailPage() {
                       className="text-sm text-muted-foreground italic mb-2"
                       style={{ display: question.instruction ? 'block' : 'none' }}
                     >
-                      {question.instruction}
+                      <MathText text={question.instruction} />
                     </div>
                     <div className="space-y-1">
                       {(() => {
@@ -253,7 +254,7 @@ export default function SubjectDetailPage() {
                             }`}
                           >
                             <span>{labels[choiceIndex] || choiceIndex + 1}.</span>
-                            <span>{choice.choiceText}</span>
+                            <span><MathText text={choice.choiceText} /></span>
                             {choice.isCorrect && (
                               <span className="text-xs px-1.5 py-0.5 bg-chart-2/10 rounded">
                                 正解
@@ -268,7 +269,7 @@ export default function SubjectDetailPage() {
                       style={{ display: question.explanation ? 'block' : 'none' }}
                     >
                       <p className="text-xs font-medium text-muted-foreground mb-1">解説</p>
-                      <p className="text-sm whitespace-pre-wrap">{question.explanation}</p>
+                      <div className="text-sm"><MathText text={question.explanation} /></div>
                     </div>
                   </div>
                   {isAdmin && (
