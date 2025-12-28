@@ -73,6 +73,9 @@ export function QuestionFormDialog({
       choices: [
         { choiceText: "", isCorrect: true },
         { choiceText: "", isCorrect: false },
+        { choiceText: "", isCorrect: false },
+        { choiceText: "", isCorrect: false },
+        { choiceText: "", isCorrect: false },
       ],
       correctIndex: 0,
     },
@@ -172,9 +175,8 @@ export function QuestionFormDialog({
     },
     onSuccess: () => {
       onOpenChange(false);
-
       setTimeout(() => {
-        handleClose(); // form.reset や fileInputRef のリセットがここ
+        resetFormState();
         queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
         queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
         toast({ title: "問題を追加しました" });
@@ -202,9 +204,13 @@ export function QuestionFormDialog({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
       onOpenChange(false);
-      toast({ title: "問題を更新しました" });
+      setTimeout(() => {
+        resetFormState();
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+        toast({ title: "問題を更新しました" });
+      }, 50);
     },
     onError: (error: Error) => {
       toast({
@@ -215,13 +221,19 @@ export function QuestionFormDialog({
     },
   });
 
-  const handleClose = () => {
-    onOpenChange(false);
+  const resetFormState = () => {
     form.reset();
     setUploadedImageUrl(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+  };
+
+  const handleCancel = () => {
+    onOpenChange(false);
+    setTimeout(() => {
+      resetFormState();
+    }, 50);
   };
 
   const onSubmit = (data: QuestionFormData) => {
@@ -544,7 +556,7 @@ export function QuestionFormDialog({
             />
 
             <div className="flex justify-end gap-2 pt-4">
-              <Button type="button" variant="outline" onClick={handleClose}>
+              <Button type="button" variant="outline" onClick={handleCancel}>
                 キャンセル
               </Button>
               <Button
