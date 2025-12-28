@@ -660,14 +660,19 @@ export function QuestionFormDialog({
                                           id={`choice-image-${index}`}
                                           className="hidden"
                                           onChange={async (e) => {
+                                            console.log("Choice image input fired", e.target.files);
                                             const file = e.target.files?.[0];
                                             if (file) {
+                                              console.log("Uploading choice image file:", file.name);
                                               try {
-                                                const url = await uploadFile(file);
-                                                if (url) {
-                                                  imageField.onChange(url);
+                                                const response = await uploadFile(file);
+                                                console.log("Upload response:", response);
+                                                if (response && response.objectPath) {
+                                                  imageField.onChange(response.objectPath);
+                                                  toast({ title: "選択肢の画像をアップロードしました" });
                                                 }
                                               } catch (error) {
+                                                console.error("Choice image upload error:", error);
                                                 toast({
                                                   title: "アップロード失敗",
                                                   description: "画像のアップロードに失敗しました",
@@ -683,7 +688,12 @@ export function QuestionFormDialog({
                                           type="button"
                                           variant="outline"
                                           size="sm"
-                                          onClick={() => document.getElementById(`choice-image-${index}`)?.click()}
+                                          onClick={() => {
+                                            console.log("Choice image button clicked for index:", index);
+                                            const input = document.getElementById(`choice-image-${index}`);
+                                            console.log("Found input element:", input);
+                                            input?.click();
+                                          }}
                                           disabled={isUploading}
                                           data-testid={`button-upload-choice-image-${index}`}
                                         >

@@ -1,0 +1,92 @@
+画像アップロードが動きません。現状、Chrome DevTools の Network に upload / POST / multipart の通信が一切出ておらず、押しても保存もできません。つまりサーバ以前にフロント側で file input のイベントが発火していないか、アップロード関数が呼ばれていません。以下を実施して原因特定と修正をしてください。
+
+1) 画像追加UIの file input を特定
+
+「選択肢の画像」「画像を追加」ボタンに紐づく <input type="file"> がどこにあるか探してください（Reactコンポーネント/フォーム）。
+
+hidden input を使っている場合は、ボタンと input が正しく紐づいているか確認してください。
+
+2) onChange が発火するかログで確認
+
+該当 input に一時的にログを入れてください：
+
+<input
+  type="file"
+  accept="image/*"
+  onChange={(e) => {
+    console.log("file input fired");
+    console.log(e.target.files);
+  }}
+/>
+
+
+これでConsoleに file input fired と FileList が出るか確認。
+
+3) ボタン→input の配線を確実に直す
+
+今の「画像を追加」ボタンが見た目だけで input を開けていない可能性があります。
+以下どちらかの方式に統一して確実に動かしてください。
+
+方式A（label方式 推奨）
+
+<label className="...">
+  画像を追加
+  <input type="file" hidden accept="image/*" onChange={handleFile} />
+</label>
+
+
+方式B（ref クリック方式）
+
+const fileRef = useRef<HTMLInputElement>(null);
+
+<button type="button" onClick={() => fileRef.current?.click()}>
+  画像を追加
+</button>
+
+<input ref={fileRef} type="file" hidden accept="image/*" onChange={handleFile} />
+
+4) handleFile 内で upload が呼ばれるようにする
+
+handleFile の先頭にログを入れて、file が取得できていることを確認：
+
+const handleFile = async (e) => {
+  const file = e.target.files?.[0];
+  console.log("handleFile called", file);
+  if (!file) return;
+  // upload処理へ
+};
+
+5) upload API を必ず発火させる（Network に POST が出る状態に）
+
+FormData を作り、POST して Network に出ることを確認してください：
+
+const fd = new FormData();
+fd.append("file", file);
+
+const res = await fetch("/api/upload", {
+  method: "POST",
+  body: fd,
+  credentials: "include",
+});
+console.log("upload status", res.status);
+
+
+Network に /api/upload の POST が出て、Payload が multipart になっていること。
+
+6) それでもダメなら Service Worker を upload から除外
+
+Replit/stallwart の Service Worker が介入している場合があるため、SW が POST や /api/upload を処理しないようにしてください。
+
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "GET") return;
+  if (url.pathname.startsWith("/api/upload") || url.pathname.startsWith("/uploads")) return;
+});
+
+完了条件
+
+画像選択で Console に FileList が出る
+
+Network に /api/upload の POST が出る
+
+サーバが受け取り、保存後にUIで画像が表示され、再読み込みしても保持される
