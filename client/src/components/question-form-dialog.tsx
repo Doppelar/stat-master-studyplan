@@ -338,7 +338,7 @@ export function QuestionFormDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? "問題を編集" : "新しい問題を追加"}
