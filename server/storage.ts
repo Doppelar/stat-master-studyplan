@@ -86,7 +86,7 @@ export class DatabaseStorage implements IStorage {
   // Helper to get questions using raw SQL (handles missing columns)
   private async getQuestionsRaw(whereClause: string, params: any[] = []): Promise<Question[]> {
     // Build column list based on what exists
-    let columns = "id, subject_id, question_text, image_url, explanation, reference_url, category, created_at";
+    let columns = "id, subject_id, question_text, image_url, image_urls, explanation, reference_url, category, created_at";
     if (schemaStatus.questionsHasInstruction) columns += ", instruction";
     if (schemaStatus.questionsHasQuestionNumber) columns += ", question_number";
     if (schemaStatus.questionsHasTitle) columns += ", title";
@@ -102,6 +102,7 @@ export class DatabaseStorage implements IStorage {
       title: row.title ?? null,
       questionText: row.question_text,
       imageUrl: row.image_url,
+      imageUrls: row.image_urls ?? [],
       instruction: row.instruction ?? null,
       choiceLabelStyle: row.choice_label_style ?? "alphabet",
       explanation: row.explanation,
@@ -219,8 +220,8 @@ export class DatabaseStorage implements IStorage {
     choicesData: InsertChoice[]
   ): Promise<QuestionWithChoices> {
     // Build dynamic insert query based on available columns
-    const columns = ["subject_id", "question_text", "image_url", "explanation", "reference_url", "category"];
-    const values = [subjectId, question.questionText, question.imageUrl, question.explanation, question.referenceUrl, question.category];
+    const columns = ["subject_id", "question_text", "image_url", "image_urls", "explanation", "reference_url", "category"];
+    const values: any[] = [subjectId, question.questionText, question.imageUrl, question.imageUrls || [], question.explanation, question.referenceUrl, question.category];
     
     if (schemaStatus.questionsHasInstruction) {
       columns.push("instruction");
@@ -270,12 +271,13 @@ export class DatabaseStorage implements IStorage {
     const setClauses = [
       "question_text = $2",
       "image_url = $3",
-      "explanation = $4",
-      "reference_url = $5",
-      "category = $6"
+      "image_urls = $4",
+      "explanation = $5",
+      "reference_url = $6",
+      "category = $7"
     ];
-    const values: any[] = [id, question.questionText, question.imageUrl, question.explanation, question.referenceUrl, question.category];
-    let paramIndex = 7;
+    const values: any[] = [id, question.questionText, question.imageUrl, question.imageUrls || [], question.explanation, question.referenceUrl, question.category];
+    let paramIndex = 8;
 
     if (schemaStatus.questionsHasInstruction) {
       setClauses.push(`instruction = $${paramIndex}`);
