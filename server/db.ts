@@ -18,6 +18,7 @@ export const schemaStatus = {
   questionsHasInstruction: true,
   questionsHasQuestionNumber: true,
   questionsHasTitle: true,
+  questionsHasChoiceLabelStyle: true,
   checked: false,
 };
 

@@ -90,6 +90,7 @@ export class DatabaseStorage implements IStorage {
     if (schemaStatus.questionsHasInstruction) columns += ", instruction";
     if (schemaStatus.questionsHasQuestionNumber) columns += ", question_number";
     if (schemaStatus.questionsHasTitle) columns += ", title";
+    if (schemaStatus.questionsHasChoiceLabelStyle) columns += ", choice_label_style";
 
     const query = `SELECT ${columns} FROM questions ${whereClause}`;
     const result = await pool.query(query, params);
@@ -102,6 +103,7 @@ export class DatabaseStorage implements IStorage {
       questionText: row.question_text,
       imageUrl: row.image_url,
       instruction: row.instruction ?? null,
+      choiceLabelStyle: row.choice_label_style ?? "alphabet",
       explanation: row.explanation,
       referenceUrl: row.reference_url,
       category: row.category,
@@ -232,6 +234,10 @@ export class DatabaseStorage implements IStorage {
       columns.push("title");
       values.push(question.title);
     }
+    if (schemaStatus.questionsHasChoiceLabelStyle) {
+      columns.push("choice_label_style");
+      values.push(question.choiceLabelStyle || "alphabet");
+    }
 
     const placeholders = values.map((_, i) => `$${i + 1}`).join(", ");
     const insertQuery = `INSERT INTO questions (${columns.join(", ")}) VALUES (${placeholders}) RETURNING id`;
@@ -284,6 +290,11 @@ export class DatabaseStorage implements IStorage {
     if (schemaStatus.questionsHasTitle) {
       setClauses.push(`title = $${paramIndex}`);
       values.push(question.title);
+      paramIndex++;
+    }
+    if (schemaStatus.questionsHasChoiceLabelStyle) {
+      setClauses.push(`choice_label_style = $${paramIndex}`);
+      values.push(question.choiceLabelStyle || "alphabet");
       paramIndex++;
     }
 

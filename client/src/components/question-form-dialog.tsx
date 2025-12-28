@@ -159,21 +159,19 @@ export function QuestionFormDialog({
 
     try {
       const response = await uploadFile(file);
-      if (response) {
-        // Use requestAnimationFrame to defer state updates and avoid DOM conflicts
-        requestAnimationFrame(() => {
-          setUploadedImageUrl(response.objectPath);
-          form.setValue("imageUrl", response.objectPath);
-          toast({ title: "画像をアップロードしました" });
-        });
+      if (response && open) {
+        setUploadedImageUrl(response.objectPath);
+        form.setValue("imageUrl", response.objectPath);
+        toast({ title: "画像をアップロードしました" });
       }
     } catch (error) {
-      // Show toast only, no navigation or dialog close
-      toast({
-        variant: "destructive",
-        title: "アップロードエラー",
-        description: error instanceof Error ? error.message : "画像のアップロードに失敗しました",
-      });
+      if (open) {
+        toast({
+          variant: "destructive",
+          title: "アップロードエラー",
+          description: error instanceof Error ? error.message : "画像のアップロードに失敗しました",
+        });
+      }
     }
   };
 
