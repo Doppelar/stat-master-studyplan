@@ -20,6 +20,7 @@ export const schemaStatus = {
   questionsHasTitle: true,
   questionsHasChoiceLabelStyle: true,
   questionsHasImageUrls: true,
+  questionsHasExplanationImageUrls: true,
   checked: false,
 };
 
@@ -82,8 +83,16 @@ export async function checkSchemaStatus(): Promise<void> {
       migrations.push("image_urls");
     }
     
+    const hasExplanationImageUrls = questionsColumns.includes("explanation_image_urls");
+    if (!hasExplanationImageUrls) {
+      console.log("[SCHEMA] Adding missing 'explanation_image_urls' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN explanation_image_urls text[] DEFAULT ARRAY[]::text[]`);
+      migrations.push("explanation_image_urls");
+    }
+    
     // Update schema status
     schemaStatus.questionsHasImageUrls = true;
+    schemaStatus.questionsHasExplanationImageUrls = true;
 
     if (migrations.length > 0) {
       console.log("[SCHEMA] Auto-migrated columns:", migrations.join(", "));
