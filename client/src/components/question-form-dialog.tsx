@@ -170,11 +170,17 @@ export function QuestionFormDialog({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      // ① 先にDialogを閉じる（DOM競合回避）
       onOpenChange(false);
-      toast({ title: "問題を追加しました" });
+
+      // ② 閉じたあとにキャッシュ更新＆toast
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+        toast({ title: "問題を追加しました" });
+      }, 0);
     },
+
     onError: (error: Error) => {
       toast({
         variant: "destructive",
