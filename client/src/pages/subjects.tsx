@@ -38,12 +38,20 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Plus, Loader2, Settings, Play, Trash2 } from "lucide-react";
+import { BookOpen, Plus, Loader2, Settings, Play, Trash2, Copy } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function SubjectsPage() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [copyFromSubjectId, setCopyFromSubjectId] = useState<string>("");
 
   const { data: subjects, isLoading } = useQuery<SubjectWithStats[]>({
     queryKey: ["/api/subjects"],
@@ -63,6 +71,7 @@ export default function SubjectsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
       setIsDialogOpen(false);
       form.reset();
+      setCopyFromSubjectId("");
       toast({ title: "教科を追加しました" });
     },
     onError: (error: Error) => {
@@ -73,6 +82,51 @@ export default function SubjectsPage() {
       });
     },
   });
+
+  const copyMutation = useMutation({
+    mutationFn: (data: { sourceId: string; name: string; description?: string }) =>
+      apiRequest("POST", `/api/subjects/${data.sourceId}/copy`, {
+        name: data.name,
+        description: data.description,
+      }),
+    onSuccess: (response: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      setIsDialogOpen(false);
+      form.reset();
+      setCopyFromSubjectId("");
+      toast({ 
+        title: "教科をコピーしました",
+        description: response.message,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: error.message,
+      });
+    },
+  });
+
+  const handleSubmit = (data: InsertSubject) => {
+    if (copyFromSubjectId && copyFromSubjectId !== "__none__") {
+      copyMutation.mutate({
+        sourceId: copyFromSubjectId,
+        name: data.name,
+        description: data.description,
+      });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  const handleDialogChange = (open: boolean) => {
+    setIsDialogOpen(open);
+    if (!open) {
+      form.reset();
+      setCopyFromSubjectId("");
+    }
+  };
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiRequest("DELETE", `/api/subjects/${id}`),
@@ -99,7 +153,7 @@ export default function SubjectsPage() {
           </p>
         </div>
         {isAdmin && (
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isDialogOpen} onOpenChange={handleDialogChange}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-subject">
                 <Plus className="w-4 h-4 mr-2" />
@@ -112,9 +166,35 @@ export default function SubjectsPage() {
             </DialogHeader>
             <Form {...form}>
               <form
-                onSubmit={form.handleSubmit((data) => createMutation.mutate(data))}
+                onSubmit={form.handleSubmit(handleSubmit)}
                 className="space-y-4"
               >
+                {subjects && subjects.length > 0 && (
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">コピー元（任意）</label>
+                    <Select value={copyFromSubjectId} onValueChange={setCopyFromSubjectId}>
+                      <SelectTrigger data-testid="select-copy-from">
+                        <SelectValue placeholder="新規作成（コピーしない）" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">新規作成（コピーしない）</SelectItem>
+                        {subjects.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            <div className="flex items-center gap-2">
+                              <Copy className="w-3 h-3" />
+                              {s.name} ({s.questionCount}問)
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {copyFromSubjectId && copyFromSubjectId !== "__none__" && (
+                      <p className="text-xs text-muted-foreground">
+                        選択した教科の問題がすべてコピーされます
+                      </p>
+                    )}
+                  </div>
+                )}
                 <FormField
                   control={form.control}
                   name="name"
@@ -153,22 +233,22 @@ export default function SubjectsPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setIsDialogOpen(false)}
+                    onClick={() => handleDialogChange(false)}
                   >
                     キャンセル
                   </Button>
                   <Button
                     type="submit"
-                    disabled={createMutation.isPending}
+                    disabled={createMutation.isPending || copyMutation.isPending}
                     data-testid="button-submit-subject"
                   >
-                    {createMutation.isPending ? (
+                    {(createMutation.isPending || copyMutation.isPending) ? (
                       <>
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        追加中...
+                        {copyFromSubjectId && copyFromSubjectId !== "__none__" ? "コピー中..." : "追加中..."}
                       </>
                     ) : (
-                      "追加"
+                      copyFromSubjectId && copyFromSubjectId !== "__none__" ? "コピーして作成" : "追加"
                     )}
                   </Button>
                 </div>
@@ -276,7 +356,7 @@ export default function SubjectsPage() {
           ))}
 
           {isAdmin && (
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <Dialog open={isDialogOpen} onOpenChange={handleDialogChange}>
               <DialogTrigger asChild>
                 <Card className="border-dashed hover-elevate cursor-pointer" data-testid="card-add-subject">
                   <CardContent className="p-6 flex flex-col items-center justify-center min-h-[200px] text-center">
@@ -304,7 +384,7 @@ export default function SubjectsPage() {
               {isAdmin ? "最初の教科を追加して学習を始めましょう" : "まだ教科が登録されていません"}
             </p>
             {isAdmin && (
-              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <Dialog open={isDialogOpen} onOpenChange={handleDialogChange}>
                 <DialogTrigger asChild>
                   <Button data-testid="button-add-first-subject">
                     <Plus className="w-4 h-4 mr-2" />

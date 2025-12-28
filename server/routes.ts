@@ -479,6 +479,61 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/subjects/:id/copy", requireAdmin, async (req, res) => {
+    try {
+      const sourceId = req.params.id;
+      const { name, description } = req.body;
+      
+      if (!name || typeof name !== "string" || name.trim() === "") {
+        return res.status(400).json({ message: "教科名は必須です" });
+      }
+
+      const sourceSubject = await storage.getSubject(sourceId);
+      if (!sourceSubject) {
+        return res.status(404).json({ message: "コピー元の教科が見つかりません" });
+      }
+
+      const newSubject = await storage.createSubject({
+        name: name.trim(),
+        description: description || sourceSubject.description,
+      });
+
+      const sourceQuestions = await storage.getQuestionsBySubjectId(sourceId);
+
+      for (const question of sourceQuestions) {
+        const questionData = {
+          questionText: question.questionText,
+          imageUrl: question.imageUrl ?? undefined,
+          imageUrls: question.imageUrls || [],
+          explanation: question.explanation ?? undefined,
+          referenceUrl: question.referenceUrl ?? undefined,
+          category: question.category ?? undefined,
+          instruction: question.instruction ?? undefined,
+          questionNumber: question.questionNumber ?? undefined,
+          title: question.title ?? undefined,
+          choiceLabelStyle: (question.choiceLabelStyle as "alphabet" | "circleNumber" | "number" | "katakana") || "alphabet",
+        };
+
+        const choicesData = question.choices.map((c, idx) => ({
+          choiceText: c.choiceText,
+          isCorrect: c.isCorrect,
+          orderIndex: c.orderIndex ?? idx,
+        }));
+
+        await storage.createQuestion(newSubject.id, questionData, choicesData);
+      }
+
+      res.json({ 
+        subject: newSubject,
+        copiedQuestionCount: sourceQuestions.length,
+        message: `${sourceQuestions.length}問をコピーしました` 
+      });
+    } catch (error) {
+      console.error("Copy subject error:", error);
+      res.status(500).json({ message: "教科のコピーに失敗しました" });
+    }
+  });
+
   // Questions routes (admin-only for create/edit/delete)
   app.get("/api/subjects/:id/questions", requireAuth, async (req, res) => {
     try {
