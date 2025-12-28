@@ -3,13 +3,20 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { insertQuestionSchema, type QuestionWithChoices } from "@shared/schema";
+import { insertQuestionSchema, type QuestionWithChoices, CHOICE_LABEL_STYLES, type ChoiceLabelStyle } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useUpload } from "@/hooks/use-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -68,6 +75,7 @@ export function QuestionFormDialog({
       questionText: "",
       imageUrl: "",
       instruction: "",
+      choiceLabelStyle: "alphabet" as ChoiceLabelStyle,
       explanation: "",
       referenceUrl: "",
       choices: [
@@ -86,6 +94,9 @@ export function QuestionFormDialog({
     name: "choices",
   });
 
+  const watchedLabelStyle = form.watch("choiceLabelStyle") as ChoiceLabelStyle;
+  const labelArray = CHOICE_LABEL_STYLES[watchedLabelStyle] || CHOICE_LABEL_STYLES.alphabet;
+
   const { uploadFile, isUploading } = useUpload({});
 
   // Reset form when dialog opens with editing question
@@ -99,6 +110,7 @@ export function QuestionFormDialog({
         questionText: editingQuestion.questionText,
         imageUrl: editingQuestion.imageUrl || "",
         instruction: editingQuestion.instruction || "",
+        choiceLabelStyle: (editingQuestion.choiceLabelStyle as ChoiceLabelStyle) || "alphabet",
         explanation: editingQuestion.explanation || "",
         referenceUrl: editingQuestion.referenceUrl || "",
         choices: editingQuestion.choices.map((c) => ({
@@ -116,10 +128,14 @@ export function QuestionFormDialog({
         questionText: "",
         imageUrl: "",
         instruction: "",
+        choiceLabelStyle: "alphabet",
         explanation: "",
         referenceUrl: "",
         choices: [
           { choiceText: "", isCorrect: true },
+          { choiceText: "", isCorrect: false },
+          { choiceText: "", isCorrect: false },
+          { choiceText: "", isCorrect: false },
           { choiceText: "", isCorrect: false },
         ],
         correctIndex: 0,
@@ -433,8 +449,35 @@ export function QuestionFormDialog({
               )}
             />
 
+            <FormField
+              control={form.control}
+              name="choiceLabelStyle"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>選択肢のラベルスタイル</FormLabel>
+                  <Select
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
+                      <SelectTrigger data-testid="select-choice-label-style">
+                        <SelectValue placeholder="ラベルスタイルを選択" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="alphabet">A, B, C, D, E...</SelectItem>
+                      <SelectItem value="circleNumber">①, ②, ③, ④, ⑤...</SelectItem>
+                      <SelectItem value="number">1, 2, 3, 4, 5...</SelectItem>
+                      <SelectItem value="katakana">ア, イ, ウ, エ, オ...</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <FormLabel>選択肢</FormLabel>
                 <Button
                   type="button"
@@ -469,6 +512,9 @@ export function QuestionFormDialog({
                               id={`choice-${index}`}
                               data-testid={`radio-choice-${index}`}
                             />
+                            <span className="text-sm font-medium text-muted-foreground w-6 text-center">
+                              {labelArray[index] || index + 1}
+                            </span>
                             <FormField
                               control={form.control}
                               name={`choices.${index}.choiceText`}
@@ -476,7 +522,7 @@ export function QuestionFormDialog({
                                 <FormItem className="flex-1">
                                   <FormControl>
                                     <Input
-                                      placeholder={`選択肢 ${index + 1}`}
+                                      placeholder={`選択肢 ${labelArray[index] || index + 1}`}
                                       data-testid={`input-choice-${index}`}
                                       {...choiceField}
                                     />

@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
-import type { Subject, QuestionWithChoices, Choice } from "@shared/schema";
+import type { Subject, QuestionWithChoices, Choice, ChoiceLabelStyle } from "@shared/schema";
+import { CHOICE_LABEL_STYLES } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -246,42 +247,47 @@ export default function PracticePage() {
           )}
 
           <div className="space-y-3">
-            {question.choices.map((choice, index) => {
-              const isSelected = answerState.selectedChoiceId === choice.id;
-              const showResult = answerState.isAnswered;
-              const isCorrectChoice = choice.isCorrect;
+            {(() => {
+              const labelStyle = (question.choiceLabelStyle as ChoiceLabelStyle) || "alphabet";
+              const labels = CHOICE_LABEL_STYLES[labelStyle] || CHOICE_LABEL_STYLES.alphabet;
+              
+              return question.choices.map((choice, index) => {
+                const isSelected = answerState.selectedChoiceId === choice.id;
+                const showResult = answerState.isAnswered;
+                const isCorrectChoice = choice.isCorrect;
 
-              let buttonClass = "w-full justify-start text-left p-4 h-auto";
-              if (showResult) {
-                if (isCorrectChoice) {
-                  buttonClass += " bg-chart-2/10 border-chart-2 text-chart-2";
-                } else if (isSelected && !isCorrectChoice) {
-                  buttonClass += " bg-destructive/10 border-destructive text-destructive";
+                let buttonClass = "w-full justify-start text-left p-4 h-auto";
+                if (showResult) {
+                  if (isCorrectChoice) {
+                    buttonClass += " bg-chart-2/10 border-chart-2 text-chart-2";
+                  } else if (isSelected && !isCorrectChoice) {
+                    buttonClass += " bg-destructive/10 border-destructive text-destructive";
+                  }
                 }
-              }
 
-              return (
-                <Button
-                  key={choice.id}
-                  variant="outline"
-                  className={buttonClass}
-                  onClick={() => handleSelectChoice(choice)}
-                  disabled={answerState.isAnswered}
-                  data-testid={`button-choice-${index}`}
-                >
-                  <span className="mr-3 font-medium">
-                    {String.fromCharCode(65 + index)}.
-                  </span>
-                  <span className="flex-1">{choice.choiceText}</span>
-                  {showResult && isCorrectChoice && (
-                    <CheckCircle2 className="w-5 h-5 ml-2 shrink-0" />
-                  )}
-                  {showResult && isSelected && !isCorrectChoice && (
-                    <XCircle className="w-5 h-5 ml-2 shrink-0" />
-                  )}
-                </Button>
-              );
-            })}
+                return (
+                  <Button
+                    key={choice.id}
+                    variant="outline"
+                    className={buttonClass}
+                    onClick={() => handleSelectChoice(choice)}
+                    disabled={answerState.isAnswered}
+                    data-testid={`button-choice-${index}`}
+                  >
+                    <span className="mr-3 font-medium">
+                      {labels[index] || index + 1}.
+                    </span>
+                    <span className="flex-1">{choice.choiceText}</span>
+                    {showResult && isCorrectChoice && (
+                      <CheckCircle2 className="w-5 h-5 ml-2 shrink-0" />
+                    )}
+                    {showResult && isSelected && !isCorrectChoice && (
+                      <XCircle className="w-5 h-5 ml-2 shrink-0" />
+                    )}
+                  </Button>
+                );
+              });
+            })()}
           </div>
         </CardContent>
       </Card>

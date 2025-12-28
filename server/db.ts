@@ -44,6 +44,7 @@ export async function checkSchemaStatus(): Promise<void> {
     const hasInstruction = questionsColumns.includes("instruction");
     const hasQuestionNumber = questionsColumns.includes("question_number");
     const hasTitle = questionsColumns.includes("title");
+    const hasChoiceLabelStyle = questionsColumns.includes("choice_label_style");
 
     // Auto-migrate missing columns
     const migrations: string[] = [];
@@ -64,6 +65,12 @@ export async function checkSchemaStatus(): Promise<void> {
       console.log("[SCHEMA] Adding missing 'title' column...");
       await pool.query(`ALTER TABLE questions ADD COLUMN title text`);
       migrations.push("title");
+    }
+    
+    if (!hasChoiceLabelStyle) {
+      console.log("[SCHEMA] Adding missing 'choice_label_style' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN choice_label_style text DEFAULT 'alphabet'`);
+      migrations.push("choice_label_style");
     }
 
     if (migrations.length > 0) {

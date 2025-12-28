@@ -28,6 +28,16 @@ export const subjectsRelations = relations(subjects, ({ many }) => ({
   questions: many(questions),
 }));
 
+// Choice label styles
+export const CHOICE_LABEL_STYLES = {
+  alphabet: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
+  circleNumber: ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"],
+  number: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+  katakana: ["ア", "イ", "ウ", "エ", "オ", "カ", "キ", "ク", "ケ", "コ"],
+} as const;
+
+export type ChoiceLabelStyle = keyof typeof CHOICE_LABEL_STYLES;
+
 // Questions table
 export const questions = pgTable("questions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -37,6 +47,7 @@ export const questions = pgTable("questions", {
   questionText: text("question_text").notNull(),
   imageUrl: text("image_url"),
   instruction: text("instruction"),
+  choiceLabelStyle: text("choice_label_style").default("alphabet"),
   explanation: text("explanation"),
   referenceUrl: text("reference_url"),
   category: text("category"),
@@ -118,6 +129,7 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   questionText: true,
   imageUrl: true,
   instruction: true,
+  choiceLabelStyle: true,
   explanation: true,
   referenceUrl: true,
   category: true,
@@ -127,6 +139,7 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   questionText: z.string().min(1, "問題文を入力してください"),
   imageUrl: z.string().optional(),
   instruction: z.string().optional(),
+  choiceLabelStyle: z.enum(["alphabet", "circleNumber", "number", "katakana"]).default("alphabet"),
   explanation: z.string().optional(),
   referenceUrl: z.string().url().optional().or(z.literal("")),
   category: z.string().optional(),
