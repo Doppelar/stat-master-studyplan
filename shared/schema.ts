@@ -154,10 +154,12 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
 
 export const insertChoiceSchema = createInsertSchema(choices).pick({
   choiceText: true,
+  imageUrl: true,
   isCorrect: true,
   orderIndex: true,
 }).extend({
-  choiceText: z.string().min(1, "選択肢を入力してください"),
+  choiceText: z.string().default(""),
+  imageUrl: z.string().optional(),
   isCorrect: z.boolean().default(false),
   orderIndex: z.number().default(0),
 });

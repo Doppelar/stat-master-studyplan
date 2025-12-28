@@ -506,6 +506,7 @@ export async function registerRoutes(
           imageUrl: question.imageUrl ?? undefined,
           imageUrls: question.imageUrls || [],
           explanation: question.explanation ?? undefined,
+          explanationImageUrls: (question as any).explanationImageUrls || [],
           referenceUrl: question.referenceUrl ?? undefined,
           category: question.category ?? undefined,
           instruction: question.instruction ?? undefined,
@@ -516,6 +517,7 @@ export async function registerRoutes(
 
         const choicesData = question.choices.map((c, idx) => ({
           choiceText: c.choiceText,
+          imageUrl: (c as any).imageUrl || undefined,
           isCorrect: c.isCorrect,
           orderIndex: c.orderIndex ?? idx,
         }));
