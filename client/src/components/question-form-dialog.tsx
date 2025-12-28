@@ -15,6 +15,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   Form,
@@ -236,12 +237,23 @@ export function QuestionFormDialog({
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);           // ← 親に open を伝える
+        if (!next) {
+          setTimeout(() => handleClose(), 0);  // ← 閉じた後にリセット
+        }
+      }}
+    >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? "問題を編集" : "新しい問題を追加"}
           </DialogTitle>
+          <DialogDescription>
+            問題文・選択肢・正解・解説を入力してください。
+          </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
