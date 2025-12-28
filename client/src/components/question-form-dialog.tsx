@@ -73,6 +73,9 @@ export function QuestionFormDialog({
       choices: [
         { choiceText: "", isCorrect: true },
         { choiceText: "", isCorrect: false },
+        { choiceText: "", isCorrect: false },
+        { choiceText: "", isCorrect: false },
+        { choiceText: "", isCorrect: false },
       ],
       correctIndex: 0,
     },
