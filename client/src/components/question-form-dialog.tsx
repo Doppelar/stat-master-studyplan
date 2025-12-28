@@ -73,9 +73,6 @@ export function QuestionFormDialog({
       choices: [
         { choiceText: "", isCorrect: true },
         { choiceText: "", isCorrect: false },
-        { choiceText: "", isCorrect: false },
-        { choiceText: "", isCorrect: false },
-        { choiceText: "", isCorrect: false },
       ],
       correctIndex: 0,
     },
@@ -174,17 +171,15 @@ export function QuestionFormDialog({
       });
     },
     onSuccess: () => {
-      // ① 先にDialogを閉じる（DOM競合回避）
       onOpenChange(false);
 
-      // ② 閉じたあとにキャッシュ更新＆toast
       setTimeout(() => {
+        handleClose(); // form.reset や fileInputRef のリセットがここ
         queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
         queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
         toast({ title: "問題を追加しました" });
-      }, 0);
+      }, 50);
     },
-
     onError: (error: Error) => {
       toast({
         variant: "destructive",
@@ -243,10 +238,7 @@ export function QuestionFormDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next);           // ← 親に open を伝える
-        if (!next) {
-          setTimeout(() => handleClose(), 0);  // ← 閉じた後にリセット
-        }
+        onOpenChange(next);
       }}
     >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
