@@ -50,6 +50,7 @@ export const questions = pgTable("questions", {
   instruction: text("instruction"),
   choiceLabelStyle: text("choice_label_style").default("alphabet"),
   explanation: text("explanation"),
+  explanationImageUrls: text("explanation_image_urls").array().default(sql`ARRAY[]::text[]`),
   referenceUrl: text("reference_url"),
   category: text("category"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -133,6 +134,7 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   instruction: true,
   choiceLabelStyle: true,
   explanation: true,
+  explanationImageUrls: true,
   referenceUrl: true,
   category: true,
 }).extend({
@@ -144,6 +146,7 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   instruction: z.string().optional(),
   choiceLabelStyle: z.enum(["alphabet", "circleNumber", "number", "katakana"]).default("alphabet"),
   explanation: z.string().optional(),
+  explanationImageUrls: z.array(z.string()).default([]),
   referenceUrl: z.string().url().optional().or(z.literal("")),
   category: z.string().optional(),
 });

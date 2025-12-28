@@ -339,6 +339,24 @@ export default function PracticePage() {
               </div>
             )}
 
+            {(() => {
+              const explanationImages = (question as any).explanationImageUrls || [];
+              if (explanationImages.length === 0) return null;
+              return (
+                <div className="mb-4 flex flex-wrap gap-3 justify-center">
+                  {explanationImages.map((url: string, idx: number) => (
+                    <div key={idx} className="border rounded-lg overflow-hidden bg-muted p-2">
+                      <ImageLightbox
+                        src={url}
+                        alt={`解説画像 ${idx + 1}`}
+                        thumbnailClassName="max-h-64 object-contain mx-auto"
+                      />
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
             {question.referenceUrl && (
               <a
                 href={question.referenceUrl}

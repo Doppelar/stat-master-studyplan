@@ -44,6 +44,7 @@ const questionFormSchema = insertQuestionSchema.extend({
   ).min(2, "選択肢は2つ以上必要です"),
   correctIndex: z.number().min(0, "正解を選択してください"),
   imageUrls: z.array(z.string()).default([]),
+  explanationImageUrls: z.array(z.string()).default([]),
 });
 
 type QuestionFormData = z.infer<typeof questionFormSchema>;
@@ -63,7 +64,9 @@ export function QuestionFormDialog({
 }: QuestionFormDialogProps) {
   const { toast } = useToast();
   const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([]);
+  const [uploadedExplanationImageUrls, setUploadedExplanationImageUrls] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const explanationFileInputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = !!editingQuestion;
 
@@ -79,6 +82,7 @@ export function QuestionFormDialog({
       instruction: "",
       choiceLabelStyle: "alphabet" as ChoiceLabelStyle,
       explanation: "",
+      explanationImageUrls: [],
       referenceUrl: "",
       choices: [
         { choiceText: "", isCorrect: true },
@@ -106,6 +110,7 @@ export function QuestionFormDialog({
     if (open && editingQuestion) {
       const correctIndex = editingQuestion.choices.findIndex((c) => c.isCorrect);
       const existingImages = editingQuestion.imageUrls?.length ? editingQuestion.imageUrls : (editingQuestion.imageUrl ? [editingQuestion.imageUrl] : []);
+      const existingExplanationImages = (editingQuestion as any).explanationImageUrls || [];
       form.reset({
         category: editingQuestion.category || "",
         questionNumber: editingQuestion.questionNumber || 1,
@@ -116,6 +121,7 @@ export function QuestionFormDialog({
         instruction: editingQuestion.instruction || "",
         choiceLabelStyle: (editingQuestion.choiceLabelStyle as ChoiceLabelStyle) || "alphabet",
         explanation: editingQuestion.explanation || "",
+        explanationImageUrls: existingExplanationImages,
         referenceUrl: editingQuestion.referenceUrl || "",
         choices: editingQuestion.choices.map((c) => ({
           choiceText: c.choiceText,
@@ -124,6 +130,7 @@ export function QuestionFormDialog({
         correctIndex: correctIndex >= 0 ? correctIndex : 0,
       });
       setUploadedImageUrls(existingImages);
+      setUploadedExplanationImageUrls(existingExplanationImages);
     } else if (open && !editingQuestion) {
       form.reset({
         category: "",
@@ -135,6 +142,7 @@ export function QuestionFormDialog({
         instruction: "",
         choiceLabelStyle: "alphabet",
         explanation: "",
+        explanationImageUrls: [],
         referenceUrl: "",
         choices: [
           { choiceText: "", isCorrect: true },
@@ -146,6 +154,7 @@ export function QuestionFormDialog({
         correctIndex: 0,
       });
       setUploadedImageUrls([]);
+      setUploadedExplanationImageUrls([]);
     }
   }, [open, editingQuestion, form]);
 
@@ -190,6 +199,47 @@ export function QuestionFormDialog({
     setUploadedImageUrls(newUrls);
     form.setValue("imageUrls", newUrls);
     form.setValue("imageUrl", newUrls[0] || "");
+  };
+
+  const handleExplanationImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: "画像ファイルを選択してください",
+      });
+      return;
+    }
+
+    try {
+      const response = await uploadFile(file);
+      if (response && open) {
+        const newUrls = [...uploadedExplanationImageUrls, response.objectPath];
+        setUploadedExplanationImageUrls(newUrls);
+        form.setValue("explanationImageUrls", newUrls);
+        toast({ title: "解説画像をアップロードしました" });
+      }
+    } catch (error) {
+      if (open) {
+        toast({
+          variant: "destructive",
+          title: "アップロードエラー",
+          description: error instanceof Error ? error.message : "画像のアップロードに失敗しました",
+        });
+      }
+    }
+    if (explanationFileInputRef.current) {
+      explanationFileInputRef.current.value = "";
+    }
+  };
+
+  const removeExplanationImage = (index: number) => {
+    const newUrls = uploadedExplanationImageUrls.filter((_, i) => i !== index);
+    setUploadedExplanationImageUrls(newUrls);
+    form.setValue("explanationImageUrls", newUrls);
   };
 
   const createMutation = useMutation({
@@ -255,8 +305,12 @@ export function QuestionFormDialog({
   const resetFormState = () => {
     form.reset();
     setUploadedImageUrls([]);
+    setUploadedExplanationImageUrls([]);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+    if (explanationFileInputRef.current) {
+      explanationFileInputRef.current.value = "";
     }
   };
 
@@ -595,6 +649,80 @@ export function QuestionFormDialog({
                       {...field}
                     />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="explanationImageUrls"
+              render={() => (
+                <FormItem>
+                  <FormLabel>解説画像（任意・複数可）</FormLabel>
+                  <div className="space-y-3">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      ref={explanationFileInputRef}
+                      onChange={handleExplanationImageUpload}
+                      className="hidden"
+                      data-testid="input-explanation-image-upload"
+                    />
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => explanationFileInputRef.current?.click()}
+                        disabled={isUploading}
+                        data-testid="button-upload-explanation-image"
+                      >
+                        {isUploading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            アップロード中...
+                          </>
+                        ) : (
+                          <>
+                            <ImagePlus className="w-4 h-4 mr-2" />
+                            解説画像を追加
+                          </>
+                        )}
+                      </Button>
+                      <span className="text-sm text-muted-foreground">
+                        {uploadedExplanationImageUrls.length > 0 ? `${uploadedExplanationImageUrls.length}枚の画像` : ""}
+                      </span>
+                    </div>
+                    <div 
+                      className="grid grid-cols-2 gap-2"
+                      style={{ display: uploadedExplanationImageUrls.length > 0 ? 'grid' : 'none' }}
+                    >
+                      {uploadedExplanationImageUrls.map((url, index) => (
+                        <div 
+                          key={index}
+                          className="relative border rounded-lg overflow-hidden bg-muted p-2 group"
+                        >
+                          <img
+                            src={url}
+                            alt={`解説画像 ${index + 1}`}
+                            className="max-h-32 object-contain mx-auto"
+                            data-testid={`image-explanation-preview-${index}`}
+                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          />
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-1 right-1 w-6 h-6"
+                            onClick={() => removeExplanationImage(index)}
+                            data-testid={`button-remove-explanation-image-${index}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}

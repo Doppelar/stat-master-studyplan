@@ -267,10 +267,27 @@ export default function SubjectDetailPage() {
                     </div>
                     <div 
                       className="mt-4 p-3 rounded-lg bg-muted/50 border"
-                      style={{ display: question.explanation ? 'block' : 'none' }}
+                      style={{ display: question.explanation || ((question as any).explanationImageUrls?.length > 0) ? 'block' : 'none' }}
                     >
                       <p className="text-xs font-medium text-muted-foreground mb-1">解説</p>
                       <div className="text-sm"><MathText text={question.explanation} /></div>
+                      {(() => {
+                        const explanationImages = (question as any).explanationImageUrls || [];
+                        if (explanationImages.length === 0) return null;
+                        return (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {explanationImages.map((url: string, idx: number) => (
+                              <div key={idx} className="border rounded-lg overflow-hidden bg-muted p-2 max-w-xs">
+                                <ImageLightbox
+                                  src={url}
+                                  alt={`解説画像 ${idx + 1}`}
+                                  thumbnailClassName="max-h-32 object-contain mx-auto"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                   {isAdmin && (
