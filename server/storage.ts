@@ -135,12 +135,12 @@ export class DatabaseStorage implements IStorage {
       let answeredCount = 0;
       let correctCount = 0;
 
-      // Get user-specific answer stats for this subject
+      // Get user-specific answer stats for this subject (count unique questions only)
       if (questionIds.length > 0) {
         const historyResult = await db
           .select({
-            total: sql<number>`count(*)`,
-            correct: sql<number>`count(*) filter (where ${answerHistory.isCorrect} = true)`,
+            total: sql<number>`count(distinct ${answerHistory.questionId})`,
+            correct: sql<number>`count(distinct ${answerHistory.questionId}) filter (where ${answerHistory.isCorrect} = true)`,
           })
           .from(answerHistory)
           .where(
@@ -413,8 +413,8 @@ export class DatabaseStorage implements IStorage {
       if (subjectQuestionIds.length > 0) {
         const subjectHistoryResult = await db
           .select({
-            total: sql<number>`count(*)`,
-            correct: sql<number>`count(*) filter (where ${answerHistory.isCorrect} = true)`,
+            total: sql<number>`count(distinct ${answerHistory.questionId})`,
+            correct: sql<number>`count(distinct ${answerHistory.questionId}) filter (where ${answerHistory.isCorrect} = true)`,
           })
           .from(answerHistory)
           .where(
@@ -445,8 +445,8 @@ export class DatabaseStorage implements IStorage {
     if (allQuestionIds.length > 0) {
       const historyResult = await db
         .select({
-          total: sql<number>`count(*)`,
-          correct: sql<number>`count(*) filter (where ${answerHistory.isCorrect} = true)`,
+          total: sql<number>`count(distinct ${answerHistory.questionId})`,
+          correct: sql<number>`count(distinct ${answerHistory.questionId}) filter (where ${answerHistory.isCorrect} = true)`,
         })
         .from(answerHistory)
         .where(eq(answerHistory.userId, userId));
@@ -455,15 +455,15 @@ export class DatabaseStorage implements IStorage {
       totalCorrect = Number(historyResult[0]?.correct || 0);
     }
 
-    // Get category stats using raw SQL to handle missing columns
+    // Get category stats using raw SQL to handle missing columns (count unique questions)
     const categoryStatsMap = new Map<
       string,
-      { total: number; correct: number }
+      { questions: Set<string>; correctQuestions: Set<string> }
     >();
 
     // Use raw SQL for the join to only select columns that exist
     const categoryQuery = `
-      SELECT ah.is_correct, q.category
+      SELECT ah.question_id, ah.is_correct, q.category
       FROM answer_history ah
       INNER JOIN questions q ON ah.question_id = q.id
       WHERE ah.user_id = $1
@@ -472,10 +472,10 @@ export class DatabaseStorage implements IStorage {
 
     for (const item of categoryResult.rows) {
       const category = item.category || "未分類";
-      const existing = categoryStatsMap.get(category) || { total: 0, correct: 0 };
-      existing.total += 1;
+      const existing = categoryStatsMap.get(category) || { questions: new Set<string>(), correctQuestions: new Set<string>() };
+      existing.questions.add(item.question_id);
       if (item.is_correct) {
-        existing.correct += 1;
+        existing.correctQuestions.add(item.question_id);
       }
       categoryStatsMap.set(category, existing);
     }
@@ -483,9 +483,9 @@ export class DatabaseStorage implements IStorage {
     const categoryStats = Array.from(categoryStatsMap.entries()).map(
       ([category, stats]) => ({
         category,
-        total: stats.total,
-        correct: stats.correct,
-        accuracy: stats.total > 0 ? (stats.correct / stats.total) * 100 : 0,
+        total: stats.questions.size,
+        correct: stats.correctQuestions.size,
+        accuracy: stats.questions.size > 0 ? (stats.correctQuestions.size / stats.questions.size) * 100 : 0,
       })
     );
 
