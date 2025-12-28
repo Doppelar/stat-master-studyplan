@@ -19,6 +19,7 @@ export const schemaStatus = {
   questionsHasQuestionNumber: true,
   questionsHasTitle: true,
   questionsHasChoiceLabelStyle: true,
+  questionsHasImageUrls: true,
   checked: false,
 };
 
@@ -46,6 +47,7 @@ export async function checkSchemaStatus(): Promise<void> {
     const hasQuestionNumber = questionsColumns.includes("question_number");
     const hasTitle = questionsColumns.includes("title");
     const hasChoiceLabelStyle = questionsColumns.includes("choice_label_style");
+    const hasImageUrls = questionsColumns.includes("image_urls");
 
     // Auto-migrate missing columns
     const migrations: string[] = [];
@@ -73,6 +75,15 @@ export async function checkSchemaStatus(): Promise<void> {
       await pool.query(`ALTER TABLE questions ADD COLUMN choice_label_style text DEFAULT 'alphabet'`);
       migrations.push("choice_label_style");
     }
+    
+    if (!hasImageUrls) {
+      console.log("[SCHEMA] Adding missing 'image_urls' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN image_urls text[] DEFAULT ARRAY[]::text[]`);
+      migrations.push("image_urls");
+    }
+    
+    // Update schema status
+    schemaStatus.questionsHasImageUrls = true;
 
     if (migrations.length > 0) {
       console.log("[SCHEMA] Auto-migrated columns:", migrations.join(", "));
