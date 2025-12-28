@@ -41,7 +41,10 @@ const questionFormSchema = insertQuestionSchema.extend({
       choiceText: z.string().default(""),
       imageUrl: z.string().optional(),
       isCorrect: z.boolean().default(false),
-    })
+    }).refine(
+      (data) => data.choiceText.trim() !== "" || (data.imageUrl && data.imageUrl.trim() !== ""),
+      { message: "テキストまたは画像のどちらかは必要です" }
+    )
   ).min(2, "選択肢は2つ以上必要です"),
   correctIndex: z.number().min(0, "正解を選択してください"),
   imageUrls: z.array(z.string()).default([]),
@@ -597,7 +600,7 @@ export function QuestionFormDialog({
                                   <FormItem className="flex-1">
                                     <FormControl>
                                       <Input
-                                        placeholder={`選択肢テキスト（任意）`}
+                                        placeholder={`テキスト（画像がある場合は空欄可）`}
                                         data-testid={`input-choice-${index}`}
                                         {...choiceField}
                                       />
