@@ -21,6 +21,7 @@ export const schemaStatus = {
   questionsHasChoiceLabelStyle: true,
   questionsHasImageUrls: true,
   questionsHasExplanationImageUrls: true,
+  choicesHasImageUrl: true,
   checked: false,
 };
 
@@ -90,9 +91,25 @@ export async function checkSchemaStatus(): Promise<void> {
       migrations.push("explanation_image_urls");
     }
     
+    // Check choices columns
+    const choicesResult = await pool.query(`
+      SELECT column_name FROM information_schema.columns 
+      WHERE table_name = 'choices'
+    `);
+    const choicesColumns = choicesResult.rows.map((r: any) => r.column_name);
+    console.log("[SCHEMA] choices columns:", choicesColumns.join(", "));
+    
+    const choicesHasImageUrl = choicesColumns.includes("image_url");
+    if (!choicesHasImageUrl) {
+      console.log("[SCHEMA] Adding missing 'image_url' column to choices...");
+      await pool.query(`ALTER TABLE choices ADD COLUMN image_url text`);
+      migrations.push("choices.image_url");
+    }
+    
     // Update schema status
     schemaStatus.questionsHasImageUrls = true;
     schemaStatus.questionsHasExplanationImageUrls = true;
+    schemaStatus.choicesHasImageUrl = true;
 
     if (migrations.length > 0) {
       console.log("[SCHEMA] Auto-migrated columns:", migrations.join(", "));

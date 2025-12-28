@@ -275,6 +275,7 @@ export default function PracticePage() {
                   }
                 }
 
+                const choiceImageUrl = (choice as any).imageUrl;
                 return (
                   <Button
                     key={choice.id}
@@ -284,10 +285,19 @@ export default function PracticePage() {
                     disabled={answerState.isAnswered}
                     data-testid={`button-choice-${index}`}
                   >
-                    <span className="mr-3 font-medium">
+                    <span className="mr-3 font-medium shrink-0">
                       {labels[index] || index + 1}.
                     </span>
-                    <span className="flex-1"><MathText text={choice.choiceText} /></span>
+                    <span className="flex-1 flex flex-col items-start gap-2">
+                      {choice.choiceText && <MathText text={choice.choiceText} />}
+                      {choiceImageUrl && (
+                        <img
+                          src={choiceImageUrl}
+                          alt={`選択肢 ${labels[index]} の画像`}
+                          className="max-h-24 object-contain rounded"
+                        />
+                      )}
+                    </span>
                     {showResult && isCorrectChoice && (
                       <CheckCircle2 className="w-5 h-5 ml-2 shrink-0" />
                     )}

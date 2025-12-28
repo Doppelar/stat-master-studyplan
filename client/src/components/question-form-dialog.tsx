@@ -38,7 +38,8 @@ import { Plus, Loader2, X, ImagePlus } from "lucide-react";
 const questionFormSchema = insertQuestionSchema.extend({
   choices: z.array(
     z.object({
-      choiceText: z.string().min(1, "選択肢を入力してください"),
+      choiceText: z.string().default(""),
+      imageUrl: z.string().optional(),
       isCorrect: z.boolean().default(false),
     })
   ).min(2, "選択肢は2つ以上必要です"),
@@ -85,11 +86,11 @@ export function QuestionFormDialog({
       explanationImageUrls: [],
       referenceUrl: "",
       choices: [
-        { choiceText: "", isCorrect: true },
-        { choiceText: "", isCorrect: false },
-        { choiceText: "", isCorrect: false },
-        { choiceText: "", isCorrect: false },
-        { choiceText: "", isCorrect: false },
+        { choiceText: "", imageUrl: "", isCorrect: true },
+        { choiceText: "", imageUrl: "", isCorrect: false },
+        { choiceText: "", imageUrl: "", isCorrect: false },
+        { choiceText: "", imageUrl: "", isCorrect: false },
+        { choiceText: "", imageUrl: "", isCorrect: false },
       ],
       correctIndex: 0,
     },
@@ -124,7 +125,8 @@ export function QuestionFormDialog({
         explanationImageUrls: existingExplanationImages,
         referenceUrl: editingQuestion.referenceUrl || "",
         choices: editingQuestion.choices.map((c) => ({
-          choiceText: c.choiceText,
+          choiceText: c.choiceText || "",
+          imageUrl: (c as any).imageUrl || "",
           isCorrect: c.isCorrect,
         })),
         correctIndex: correctIndex >= 0 ? correctIndex : 0,
@@ -555,7 +557,7 @@ export function QuestionFormDialog({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => append({ choiceText: "", isCorrect: false })}
+                  onClick={() => append({ choiceText: "", imageUrl: "", isCorrect: false })}
                   data-testid="button-add-choice"
                 >
                   <Plus className="w-4 h-4 mr-1" />
@@ -577,51 +579,120 @@ export function QuestionFormDialog({
                         {fields.map((item, index) => (
                           <div
                             key={item.id}
-                            className="flex items-center gap-2 p-3 rounded-lg border bg-card"
+                            className="p-3 rounded-lg border bg-card space-y-2"
                           >
-                            <RadioGroupItem
-                              value={String(index)}
-                              id={`choice-${index}`}
-                              data-testid={`radio-choice-${index}`}
-                            />
-                            <span className="text-sm font-medium text-muted-foreground w-6 text-center">
-                              {labelArray[index] || index + 1}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <RadioGroupItem
+                                value={String(index)}
+                                id={`choice-${index}`}
+                                data-testid={`radio-choice-${index}`}
+                              />
+                              <span className="text-sm font-medium text-muted-foreground w-6 text-center">
+                                {labelArray[index] || index + 1}
+                              </span>
+                              <FormField
+                                control={form.control}
+                                name={`choices.${index}.choiceText`}
+                                render={({ field: choiceField }) => (
+                                  <FormItem className="flex-1">
+                                    <FormControl>
+                                      <Input
+                                        placeholder={`選択肢テキスト（任意）`}
+                                        data-testid={`input-choice-${index}`}
+                                        {...choiceField}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                              {fields.length > 2 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => {
+                                    remove(index);
+                                    const currentCorrect = form.getValues("correctIndex");
+                                    if (index === currentCorrect) {
+                                      form.setValue("correctIndex", 0);
+                                    } else if (index < currentCorrect) {
+                                      form.setValue("correctIndex", currentCorrect - 1);
+                                    }
+                                  }}
+                                  data-testid={`button-remove-choice-${index}`}
+                                >
+                                  <X className="w-4 h-4" />
+                                </Button>
+                              )}
+                            </div>
                             <FormField
                               control={form.control}
-                              name={`choices.${index}.choiceText`}
-                              render={({ field: choiceField }) => (
-                                <FormItem className="flex-1">
-                                  <FormControl>
-                                    <Input
-                                      placeholder={`選択肢 ${labelArray[index] || index + 1}`}
-                                      data-testid={`input-choice-${index}`}
-                                      {...choiceField}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
+                              name={`choices.${index}.imageUrl`}
+                              render={({ field: imageField }) => (
+                                <FormItem>
+                                  <div className="flex items-center gap-2 pl-8">
+                                    {imageField.value ? (
+                                      <div className="flex items-center gap-2">
+                                        <img
+                                          src={imageField.value}
+                                          alt={`選択肢 ${labelArray[index]} の画像`}
+                                          className="h-16 w-auto rounded border object-contain"
+                                        />
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon"
+                                          onClick={() => imageField.onChange("")}
+                                          data-testid={`button-remove-choice-image-${index}`}
+                                        >
+                                          <X className="w-4 h-4" />
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <input
+                                          type="file"
+                                          accept="image/*"
+                                          id={`choice-image-${index}`}
+                                          className="hidden"
+                                          onChange={async (e) => {
+                                            const file = e.target.files?.[0];
+                                            if (file) {
+                                              try {
+                                                const url = await uploadFile(file);
+                                                if (url) {
+                                                  imageField.onChange(url);
+                                                }
+                                              } catch (error) {
+                                                toast({
+                                                  title: "アップロード失敗",
+                                                  description: "画像のアップロードに失敗しました",
+                                                  variant: "destructive",
+                                                });
+                                              }
+                                            }
+                                            e.target.value = "";
+                                          }}
+                                          data-testid={`input-choice-image-${index}`}
+                                        />
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => document.getElementById(`choice-image-${index}`)?.click()}
+                                          disabled={isUploading}
+                                          data-testid={`button-upload-choice-image-${index}`}
+                                        >
+                                          <ImagePlus className="w-4 h-4 mr-1" />
+                                          画像を追加
+                                        </Button>
+                                      </>
+                                    )}
+                                  </div>
                                 </FormItem>
                               )}
                             />
-                            {fields.length > 2 && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => {
-                                  remove(index);
-                                  const currentCorrect = form.getValues("correctIndex");
-                                  if (index === currentCorrect) {
-                                    form.setValue("correctIndex", 0);
-                                  } else if (index < currentCorrect) {
-                                    form.setValue("correctIndex", currentCorrect - 1);
-                                  }
-                                }}
-                                data-testid={`button-remove-choice-${index}`}
-                              >
-                                <X className="w-4 h-4" />
-                              </Button>
-                            )}
                           </div>
                         ))}
                       </RadioGroup>

@@ -69,7 +69,8 @@ export const questionsRelations = relations(questions, ({ one, many }) => ({
 export const choices = pgTable("choices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   questionId: varchar("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
-  choiceText: text("choice_text").notNull(),
+  choiceText: text("choice_text").notNull().default(""),
+  imageUrl: text("image_url"),
   isCorrect: boolean("is_correct").notNull().default(false),
   orderIndex: integer("order_index").notNull().default(0),
 });

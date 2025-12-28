@@ -247,22 +247,34 @@ export default function SubjectDetailPage() {
                       {(() => {
                         const labelStyle = (question.choiceLabelStyle as ChoiceLabelStyle) || "alphabet";
                         const labels = CHOICE_LABEL_STYLES[labelStyle] || CHOICE_LABEL_STYLES.alphabet;
-                        return question.choices.map((choice, choiceIndex) => (
-                          <div
-                            key={choice.id}
-                            className={`text-sm flex items-center gap-2 ${
-                              choice.isCorrect ? "text-chart-2 font-medium" : "text-muted-foreground"
-                            }`}
-                          >
-                            <span>{labels[choiceIndex] || choiceIndex + 1}.</span>
-                            <span><MathText text={choice.choiceText} /></span>
-                            {choice.isCorrect && (
-                              <span className="text-xs px-1.5 py-0.5 bg-chart-2/10 rounded">
-                                正解
-                              </span>
-                            )}
-                          </div>
-                        ));
+                        return question.choices.map((choice, choiceIndex) => {
+                          const choiceImageUrl = (choice as any).imageUrl;
+                          return (
+                            <div
+                              key={choice.id}
+                              className={`text-sm flex items-start gap-2 ${
+                                choice.isCorrect ? "text-chart-2 font-medium" : "text-muted-foreground"
+                              }`}
+                            >
+                              <span className="shrink-0">{labels[choiceIndex] || choiceIndex + 1}.</span>
+                              <div className="flex flex-col gap-1">
+                                {choice.choiceText && <span><MathText text={choice.choiceText} /></span>}
+                                {choiceImageUrl && (
+                                  <img
+                                    src={choiceImageUrl}
+                                    alt={`選択肢 ${labels[choiceIndex]} の画像`}
+                                    className="max-h-16 object-contain rounded"
+                                  />
+                                )}
+                              </div>
+                              {choice.isCorrect && (
+                                <span className="text-xs px-1.5 py-0.5 bg-chart-2/10 rounded shrink-0">
+                                  正解
+                                </span>
+                              )}
+                            </div>
+                          );
+                        });
                       })()}
                     </div>
                     <div 
