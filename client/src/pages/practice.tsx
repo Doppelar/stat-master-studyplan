@@ -291,10 +291,10 @@ export default function PracticePage() {
                     <span className="flex-1 flex flex-col items-start gap-2">
                       {choice.choiceText && <MathText text={choice.choiceText} />}
                       {choiceImageUrl && (
-                        <img
+                        <ImageLightbox
                           src={choiceImageUrl}
                           alt={`選択肢 ${labels[index]} の画像`}
-                          className="max-h-24 object-contain rounded"
+                          thumbnailClassName="max-h-24 object-contain rounded"
                         />
                       )}
                     </span>

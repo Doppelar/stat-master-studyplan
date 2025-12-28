@@ -260,10 +260,10 @@ export default function SubjectDetailPage() {
                               <div className="flex flex-col gap-1">
                                 {choice.choiceText && <span><MathText text={choice.choiceText} /></span>}
                                 {choiceImageUrl && (
-                                  <img
+                                  <ImageLightbox
                                     src={choiceImageUrl}
                                     alt={`選択肢 ${labels[choiceIndex]} の画像`}
-                                    className="max-h-16 object-contain rounded"
+                                    thumbnailClassName="max-h-16 object-contain rounded"
                                   />
                                 )}
                               </div>
