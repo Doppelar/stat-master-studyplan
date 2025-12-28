@@ -229,16 +229,24 @@ export default function PracticePage() {
             {question.questionText}
           </p>
 
-          {question.imageUrl && (
-            <div className="mb-6 border rounded-lg overflow-hidden bg-muted p-2">
-              <img
-                src={question.imageUrl}
-                alt="問題画像"
-                className="max-h-64 object-contain mx-auto"
-                data-testid="image-question"
-              />
-            </div>
-          )}
+          {(() => {
+            const images = question.imageUrls?.length ? question.imageUrls : (question.imageUrl ? [question.imageUrl] : []);
+            if (images.length === 0) return null;
+            return (
+              <div className="mb-6 flex flex-wrap gap-3 justify-center">
+                {images.map((url, idx) => (
+                  <div key={idx} className="border rounded-lg overflow-hidden bg-muted p-2">
+                    <img
+                      src={url}
+                      alt={`問題画像 ${idx + 1}`}
+                      className="max-h-64 object-contain mx-auto"
+                      data-testid={`image-question-${idx}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           {question.instruction && (
             <p className="text-sm text-muted-foreground italic mb-4" data-testid="text-instruction">

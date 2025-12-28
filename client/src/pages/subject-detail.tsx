@@ -210,7 +210,7 @@ export default function SubjectDetailPage() {
                           {question.category}
                         </span>
                       )}
-                      {question.imageUrl && (
+                      {((question.imageUrls && question.imageUrls.length > 0) || question.imageUrl) && (
                         <span className="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded-full flex items-center gap-1">
                           <Image className="w-3 h-3" />
                           画像あり
@@ -218,15 +218,23 @@ export default function SubjectDetailPage() {
                       )}
                     </div>
                     <p className="font-medium mb-3">{question.questionText}</p>
-                    {question.imageUrl && (
-                      <div className="mb-3 border rounded-lg overflow-hidden bg-muted p-2 max-w-xs">
-                        <img
-                          src={question.imageUrl}
-                          alt="問題画像"
-                          className="max-h-32 object-contain mx-auto"
-                        />
-                      </div>
-                    )}
+                    {(() => {
+                      const images = question.imageUrls?.length ? question.imageUrls : (question.imageUrl ? [question.imageUrl] : []);
+                      if (images.length === 0) return null;
+                      return (
+                        <div className="mb-3 flex flex-wrap gap-2">
+                          {images.map((url, idx) => (
+                            <div key={idx} className="border rounded-lg overflow-hidden bg-muted p-2 max-w-xs">
+                              <img
+                                src={url}
+                                alt={`問題画像 ${idx + 1}`}
+                                className="max-h-32 object-contain mx-auto"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     <div 
                       className="text-sm text-muted-foreground italic mb-2"
                       style={{ display: question.instruction ? 'block' : 'none' }}
