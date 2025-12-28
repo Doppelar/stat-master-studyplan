@@ -43,6 +43,7 @@ const questionFormSchema = insertQuestionSchema.extend({
     })
   ).min(2, "選択肢は2つ以上必要です"),
   correctIndex: z.number().min(0, "正解を選択してください"),
+  imageUrls: z.array(z.string()).default([]),
 });
 
 type QuestionFormData = z.infer<typeof questionFormSchema>;
@@ -61,7 +62,7 @@ export function QuestionFormDialog({
   editingQuestion,
 }: QuestionFormDialogProps) {
   const { toast } = useToast();
-  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = !!editingQuestion;
@@ -74,6 +75,7 @@ export function QuestionFormDialog({
       title: "",
       questionText: "",
       imageUrl: "",
+      imageUrls: [],
       instruction: "",
       choiceLabelStyle: "alphabet" as ChoiceLabelStyle,
       explanation: "",
@@ -103,12 +105,14 @@ export function QuestionFormDialog({
   useEffect(() => {
     if (open && editingQuestion) {
       const correctIndex = editingQuestion.choices.findIndex((c) => c.isCorrect);
+      const existingImages = editingQuestion.imageUrls?.length ? editingQuestion.imageUrls : (editingQuestion.imageUrl ? [editingQuestion.imageUrl] : []);
       form.reset({
         category: editingQuestion.category || "",
         questionNumber: editingQuestion.questionNumber || 1,
         title: editingQuestion.title || "",
         questionText: editingQuestion.questionText,
         imageUrl: editingQuestion.imageUrl || "",
+        imageUrls: existingImages,
         instruction: editingQuestion.instruction || "",
         choiceLabelStyle: (editingQuestion.choiceLabelStyle as ChoiceLabelStyle) || "alphabet",
         explanation: editingQuestion.explanation || "",
@@ -119,7 +123,7 @@ export function QuestionFormDialog({
         })),
         correctIndex: correctIndex >= 0 ? correctIndex : 0,
       });
-      setUploadedImageUrl(editingQuestion.imageUrl || null);
+      setUploadedImageUrls(existingImages);
     } else if (open && !editingQuestion) {
       form.reset({
         category: "",
@@ -127,6 +131,7 @@ export function QuestionFormDialog({
         title: "",
         questionText: "",
         imageUrl: "",
+        imageUrls: [],
         instruction: "",
         choiceLabelStyle: "alphabet",
         explanation: "",
@@ -140,7 +145,7 @@ export function QuestionFormDialog({
         ],
         correctIndex: 0,
       });
-      setUploadedImageUrl(null);
+      setUploadedImageUrls([]);
     }
   }, [open, editingQuestion, form]);
 
@@ -160,8 +165,10 @@ export function QuestionFormDialog({
     try {
       const response = await uploadFile(file);
       if (response && open) {
-        setUploadedImageUrl(response.objectPath);
-        form.setValue("imageUrl", response.objectPath);
+        const newUrls = [...uploadedImageUrls, response.objectPath];
+        setUploadedImageUrls(newUrls);
+        form.setValue("imageUrls", newUrls);
+        form.setValue("imageUrl", newUrls[0] || "");
         toast({ title: "画像をアップロードしました" });
       }
     } catch (error) {
@@ -173,6 +180,16 @@ export function QuestionFormDialog({
         });
       }
     }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const removeImage = (index: number) => {
+    const newUrls = uploadedImageUrls.filter((_, i) => i !== index);
+    setUploadedImageUrls(newUrls);
+    form.setValue("imageUrls", newUrls);
+    form.setValue("imageUrl", newUrls[0] || "");
   };
 
   const createMutation = useMutation({
@@ -237,7 +254,7 @@ export function QuestionFormDialog({
 
   const resetFormState = () => {
     form.reset();
-    setUploadedImageUrl(null);
+    setUploadedImageUrls([]);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -359,10 +376,10 @@ export function QuestionFormDialog({
 
             <FormField
               control={form.control}
-              name="imageUrl"
-              render={({ field }) => (
+              name="imageUrls"
+              render={() => (
                 <FormItem>
-                  <FormLabel>問題画像（任意）</FormLabel>
+                  <FormLabel>問題画像（任意・複数可）</FormLabel>
                   <div className="space-y-3">
                     <input
                       type="file"
@@ -388,39 +405,42 @@ export function QuestionFormDialog({
                         ) : (
                           <>
                             <ImagePlus className="w-4 h-4 mr-2" />
-                            画像を選択
+                            画像を追加
                           </>
                         )}
                       </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setUploadedImageUrl(null);
-                          field.onChange("");
-                          if (fileInputRef.current) {
-                            fileInputRef.current.value = "";
-                          }
-                        }}
-                        data-testid="button-remove-image"
-                        style={{ visibility: (uploadedImageUrl || field.value) ? 'visible' : 'hidden' }}
-                      >
-                        <X className="w-4 h-4 mr-1" />
-                        削除
-                      </Button>
+                      <span className="text-sm text-muted-foreground">
+                        {uploadedImageUrls.length > 0 ? `${uploadedImageUrls.length}枚の画像` : ""}
+                      </span>
                     </div>
                     <div 
-                      className="relative border rounded-lg overflow-hidden bg-muted p-2"
-                      style={{ display: (uploadedImageUrl || field.value) ? 'block' : 'none' }}
+                      className="grid grid-cols-2 gap-2"
+                      style={{ display: uploadedImageUrls.length > 0 ? 'grid' : 'none' }}
                     >
-                      <img
-                        src={uploadedImageUrl || field.value || "/placeholder.png"}
-                        alt="問題画像プレビュー"
-                        className="max-h-48 object-contain mx-auto"
-                        data-testid="image-preview"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      />
+                      {uploadedImageUrls.map((url, index) => (
+                        <div 
+                          key={index}
+                          className="relative border rounded-lg overflow-hidden bg-muted p-2 group"
+                        >
+                          <img
+                            src={url}
+                            alt={`問題画像 ${index + 1}`}
+                            className="max-h-32 object-contain mx-auto"
+                            data-testid={`image-preview-${index}`}
+                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          />
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-1 right-1 w-6 h-6"
+                            onClick={() => removeImage(index)}
+                            data-testid={`button-remove-image-${index}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
                     </div>
                   </div>
                   <FormMessage />
