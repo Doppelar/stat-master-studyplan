@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { QuestionFormDialog } from "@/components/question-form-dialog";
 import { MathText } from "@/components/math-text";
+import { ImageLightbox } from "@/components/image-lightbox";
 
 export default function SubjectDetailPage() {
   const [, params] = useRoute("/subjects/:id");
@@ -226,10 +227,10 @@ export default function SubjectDetailPage() {
                         <div className="mb-3 flex flex-wrap gap-2">
                           {images.map((url, idx) => (
                             <div key={idx} className="border rounded-lg overflow-hidden bg-muted p-2 max-w-xs">
-                              <img
+                              <ImageLightbox
                                 src={url}
                                 alt={`問題画像 ${idx + 1}`}
-                                className="max-h-32 object-contain mx-auto"
+                                thumbnailClassName="max-h-32 object-contain mx-auto"
                               />
                             </div>
                           ))}

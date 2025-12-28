@@ -20,6 +20,7 @@ import {
   Home,
 } from "lucide-react";
 import { MathText } from "@/components/math-text";
+import { ImageLightbox } from "@/components/image-lightbox";
 
 type AnswerState = {
   selectedChoiceId: string | null;
@@ -237,10 +238,10 @@ export default function PracticePage() {
               <div className="mb-6 flex flex-wrap gap-3 justify-center">
                 {images.map((url, idx) => (
                   <div key={idx} className="border rounded-lg overflow-hidden bg-muted p-2">
-                    <img
+                    <ImageLightbox
                       src={url}
                       alt={`問題画像 ${idx + 1}`}
-                      className="max-h-64 object-contain mx-auto"
+                      thumbnailClassName="max-h-64 object-contain mx-auto"
                       data-testid={`image-question-${idx}`}
                     />
                   </div>
