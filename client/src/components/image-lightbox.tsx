@@ -19,7 +19,11 @@ export function ImageLightbox({ src, alt, className, thumbnailClassName }: Image
         src={src}
         alt={alt}
         className={`cursor-pointer hover:opacity-80 transition-opacity ${thumbnailClassName || ""}`}
-        onClick={() => setIsOpen(true)}
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          setIsOpen(true);
+        }}
         data-testid="image-thumbnail"
       />
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
