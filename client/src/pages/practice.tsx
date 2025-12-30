@@ -481,7 +481,7 @@ export default function PracticePage() {
           </div>
 
           <div className="text-lg md:text-xl font-medium mb-4" data-testid="text-question">
-            <MathText text={question.questionText} />
+            <MathText key={`q-${question.id}`} text={question.questionText} />
           </div>
 
           {(() => {
@@ -505,7 +505,7 @@ export default function PracticePage() {
 
           {question.instruction && (
             <div className="text-sm text-muted-foreground italic mb-4" data-testid="text-instruction">
-              <MathText text={question.instruction} />
+              <MathText key={`inst-${question.id}`} text={question.instruction} />
             </div>
           )}
 
@@ -552,7 +552,7 @@ export default function PracticePage() {
                       {labels[index] || index + 1}.
                     </span>
                     <span className="flex-1 flex flex-col items-start gap-2">
-                      {choice.choiceText && <MathText text={choice.choiceText} />}
+                      {choice.choiceText && <MathText key={`choice-${choice.id}`} text={choice.choiceText} />}
                       {choiceImageUrl && (
                         <ImageLightbox
                           src={choiceImageUrl}
@@ -621,7 +621,7 @@ export default function PracticePage() {
               <div className="mb-4">
                 <h3 className="font-medium mb-2">解説</h3>
                 <div className="text-muted-foreground" data-testid="text-explanation">
-                  <MathText text={question.explanation} />
+                  <MathText key={`exp-${question.id}`} text={question.explanation} />
                 </div>
               </div>
             )}
