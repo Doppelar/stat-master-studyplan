@@ -38,6 +38,14 @@ export const CHOICE_LABEL_STYLES = {
 
 export type ChoiceLabelStyle = keyof typeof CHOICE_LABEL_STYLES;
 
+// Answer mode types (single or multiple correct answers)
+export const ANSWER_MODES = {
+  single: "single",
+  multiple: "multiple",
+} as const;
+
+export type AnswerMode = keyof typeof ANSWER_MODES;
+
 // Questions table
 export const questions = pgTable("questions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -49,6 +57,7 @@ export const questions = pgTable("questions", {
   imageUrls: text("image_urls").array().default(sql`ARRAY[]::text[]`),
   instruction: text("instruction"),
   choiceLabelStyle: text("choice_label_style").default("alphabet"),
+  answerMode: text("answer_mode").default("single"),
   explanation: text("explanation"),
   explanationImageUrls: text("explanation_image_urls").array().default(sql`ARRAY[]::text[]`),
   referenceUrl: text("reference_url"),
@@ -88,6 +97,7 @@ export const answerHistory = pgTable("answer_history", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   questionId: varchar("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
   selectedChoiceId: varchar("selected_choice_id").notNull().references(() => choices.id, { onDelete: "cascade" }),
+  selectedChoiceIds: text("selected_choice_ids").array().default(sql`ARRAY[]::text[]`),
   isCorrect: boolean("is_correct").notNull(),
   answeredAt: timestamp("answered_at").defaultNow().notNull(),
 });
@@ -134,6 +144,7 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   imageUrls: true,
   instruction: true,
   choiceLabelStyle: true,
+  answerMode: true,
   explanation: true,
   explanationImageUrls: true,
   referenceUrl: true,
@@ -146,6 +157,7 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   imageUrls: z.array(z.string()).default([]),
   instruction: z.string().optional(),
   choiceLabelStyle: z.enum(["alphabet", "circleNumber", "number", "katakana"]).default("alphabet"),
+  answerMode: z.enum(["single", "multiple"]).default("single"),
   explanation: z.string().optional(),
   explanationImageUrls: z.array(z.string()).default([]),
   referenceUrl: z.string().url().optional().or(z.literal("")),
@@ -167,7 +179,10 @@ export const insertChoiceSchema = createInsertSchema(choices).pick({
 export const insertAnswerHistorySchema = createInsertSchema(answerHistory).pick({
   questionId: true,
   selectedChoiceId: true,
+  selectedChoiceIds: true,
   isCorrect: true,
+}).extend({
+  selectedChoiceIds: z.array(z.string()).default([]),
 });
 
 // Types
