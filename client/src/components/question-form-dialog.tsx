@@ -374,6 +374,34 @@ export function QuestionFormDialog({
     }
   };
 
+  const onFormError = (errors: any) => {
+    console.error("[QuestionForm] Form validation failed:", errors);
+    const errorMessages: string[] = [];
+    if (errors.choices) {
+      if (Array.isArray(errors.choices)) {
+        errors.choices.forEach((choiceError: any, index: number) => {
+          if (choiceError) {
+            errorMessages.push(`選択肢${index + 1}: ${choiceError.message || JSON.stringify(choiceError)}`);
+          }
+        });
+      } else if (errors.choices.message) {
+        errorMessages.push(errors.choices.message);
+      }
+    }
+    Object.keys(errors).forEach(key => {
+      if (key !== 'choices' && errors[key]?.message) {
+        errorMessages.push(`${key}: ${errors[key].message}`);
+      }
+    });
+    if (errorMessages.length > 0) {
+      toast({
+        variant: "destructive",
+        title: "入力エラー",
+        description: errorMessages.join('\n'),
+      });
+    }
+  };
+
   // Log form errors for debugging
   const formErrors = form.formState.errors;
   if (Object.keys(formErrors).length > 0) {
@@ -399,7 +427,7 @@ export function QuestionFormDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit, onFormError)} className="space-y-4">
             <FormField
               control={form.control}
               name="category"
