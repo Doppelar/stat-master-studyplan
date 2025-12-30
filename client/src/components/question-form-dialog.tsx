@@ -96,9 +96,6 @@ export function QuestionFormDialog({
       choices: [
         { choiceText: "", imageUrl: "", isCorrect: true },
         { choiceText: "", imageUrl: "", isCorrect: false },
-        { choiceText: "", imageUrl: "", isCorrect: false },
-        { choiceText: "", imageUrl: "", isCorrect: false },
-        { choiceText: "", imageUrl: "", isCorrect: false },
       ],
     },
   });
@@ -158,11 +155,8 @@ export function QuestionFormDialog({
         explanationImageUrls: [],
         referenceUrl: "",
         choices: [
-          { choiceText: "", isCorrect: true },
-          { choiceText: "", isCorrect: false },
-          { choiceText: "", isCorrect: false },
-          { choiceText: "", isCorrect: false },
-          { choiceText: "", isCorrect: false },
+          { choiceText: "", imageUrl: "", isCorrect: true },
+          { choiceText: "", imageUrl: "", isCorrect: false },
         ],
       });
       setUploadedImageUrls([]);
