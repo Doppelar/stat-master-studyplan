@@ -35,7 +35,8 @@ export interface IStorage {
   deleteSubject(id: string): Promise<void>;
 
   // Questions
-  getQuestionsBySubjectId(subjectId: string): Promise<QuestionWithChoices[]>;
+  getQuestionsBySubjectId(subjectId: string, category?: string): Promise<QuestionWithChoices[]>;
+  getCategoriesBySubjectId(subjectId: string): Promise<{ category: string; count: number }[]>;
   getQuestion(id: string): Promise<Question | undefined>;
   createQuestion(
     subjectId: string,
@@ -188,11 +189,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Questions
-  async getQuestionsBySubjectId(subjectId: string): Promise<QuestionWithChoices[]> {
-    const questionsList = await this.getQuestionsRaw(
-      "WHERE subject_id = $1 ORDER BY created_at",
-      [subjectId]
-    );
+  async getQuestionsBySubjectId(subjectId: string, category?: string): Promise<QuestionWithChoices[]> {
+    let whereClause = "WHERE subject_id = $1";
+    const params: any[] = [subjectId];
+    
+    if (category) {
+      whereClause += " AND category = $2";
+      params.push(category);
+    }
+    whereClause += " ORDER BY created_at";
+    
+    const questionsList = await this.getQuestionsRaw(whereClause, params);
 
     const result: QuestionWithChoices[] = [];
 
@@ -207,6 +214,21 @@ export class DatabaseStorage implements IStorage {
     }
 
     return result;
+  }
+
+  async getCategoriesBySubjectId(subjectId: string): Promise<{ category: string; count: number }[]> {
+    const result = await pool.query(
+      `SELECT category, COUNT(*) as count 
+       FROM questions 
+       WHERE subject_id = $1 AND category IS NOT NULL AND category != ''
+       GROUP BY category 
+       ORDER BY category`,
+      [subjectId]
+    );
+    return result.rows.map(row => ({
+      category: row.category,
+      count: parseInt(row.count, 10)
+    }));
   }
 
   async getQuestion(id: string): Promise<Question | undefined> {

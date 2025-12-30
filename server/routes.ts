@@ -539,11 +539,22 @@ export async function registerRoutes(
   // Questions routes (admin-only for create/edit/delete)
   app.get("/api/subjects/:id/questions", requireAuth, async (req, res) => {
     try {
-      const questions = await storage.getQuestionsBySubjectId(req.params.id);
+      const category = req.query.category as string | undefined;
+      const questions = await storage.getQuestionsBySubjectId(req.params.id, category);
       res.json(questions);
     } catch (error) {
       console.error("Get questions error:", error);
       res.status(500).json({ message: "問題の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/subjects/:id/categories", requireAuth, async (req, res) => {
+    try {
+      const categories = await storage.getCategoriesBySubjectId(req.params.id);
+      res.json(categories);
+    } catch (error) {
+      console.error("Get categories error:", error);
+      res.status(500).json({ message: "分野の取得に失敗しました" });
     }
   });
 

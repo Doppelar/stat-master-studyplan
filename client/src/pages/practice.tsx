@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
@@ -18,9 +19,12 @@ import {
   ArrowRight,
   RotateCcw,
   Home,
+  Layers,
 } from "lucide-react";
 import { MathText } from "@/components/math-text";
 import { ImageLightbox } from "@/components/image-lightbox";
+
+type CategoryInfo = { category: string; count: number };
 
 type AnswerState = {
   selectedChoiceId: string | null;
@@ -33,6 +37,7 @@ export default function PracticePage() {
   const { toast } = useToast();
   const subjectId = params?.id;
 
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answerState, setAnswerState] = useState<AnswerState>({
     selectedChoiceId: null,
@@ -47,10 +52,35 @@ export default function PracticePage() {
     enabled: !!subjectId,
   });
 
-  const { data: questions, isLoading: questionsLoading } = useQuery<QuestionWithChoices[]>({
-    queryKey: ["/api/subjects", subjectId, "questions"],
+  const { data: categories } = useQuery<CategoryInfo[]>({
+    queryKey: ["/api/subjects", subjectId, "categories"],
     enabled: !!subjectId,
   });
+
+  const { data: questions, isLoading: questionsLoading } = useQuery<QuestionWithChoices[]>({
+    queryKey: ["/api/subjects", subjectId, "questions", selectedCategory],
+    queryFn: async () => {
+      const url = selectedCategory 
+        ? `/api/subjects/${subjectId}/questions?category=${encodeURIComponent(selectedCategory)}`
+        : `/api/subjects/${subjectId}/questions`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch questions");
+      return res.json();
+    },
+    enabled: !!subjectId,
+  });
+
+  const handleCategoryChange = (category: string | null) => {
+    setSelectedCategory(category);
+    setCurrentIndex(0);
+    setAnswerState({
+      selectedChoiceId: null,
+      isAnswered: false,
+      isCorrect: null,
+    });
+    setCorrectCount(0);
+    setAnsweredCount(0);
+  };
 
   const submitAnswerMutation = useMutation({
     mutationFn: (data: { questionId: string; selectedChoiceId: string; isCorrect: boolean }) =>
@@ -127,13 +157,77 @@ export default function PracticePage() {
     );
   }
 
-  if (!subject || !questions || questions.length === 0) {
+  if (!subject) {
     return (
       <div className="p-6 md:p-8 text-center">
-        <p>問題が見つかりません</p>
+        <p>教科が見つかりません</p>
         <Link href="/subjects">
           <Button className="mt-4">教科一覧に戻る</Button>
         </Link>
+      </div>
+    );
+  }
+
+  const hasCategories = categories && categories.length > 0;
+  const totalQuestionCount = categories?.reduce((sum, c) => sum + c.count, 0) || 0;
+
+  if (!questions || questions.length === 0) {
+    return (
+      <div className="p-6 md:p-8 max-w-3xl mx-auto space-y-6">
+        <div>
+          <Link
+            href={`/subjects/${subjectId}`}
+            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-2"
+          >
+            <ArrowLeft className="w-4 h-4 mr-1" />
+            {subject.name}
+          </Link>
+          <h1 className="text-xl font-semibold">練習モード</h1>
+        </div>
+
+        {hasCategories && categories && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Layers className="w-4 h-4" />
+              <span>分野を選択</span>
+            </div>
+            <ScrollArea className="w-full whitespace-nowrap">
+              <div className="flex gap-2 pb-2">
+                <Button
+                  variant={selectedCategory === null ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleCategoryChange(null)}
+                  data-testid="button-category-all"
+                >
+                  全問 ({totalQuestionCount})
+                </Button>
+                {categories.map((cat) => (
+                  <Button
+                    key={cat.category}
+                    variant={selectedCategory === cat.category ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handleCategoryChange(cat.category)}
+                    data-testid={`button-category-${cat.category}`}
+                  >
+                    {cat.category} ({cat.count})
+                  </Button>
+                ))}
+              </div>
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+          </div>
+        )}
+
+        <div className="text-center py-8">
+          <p className="text-muted-foreground">
+            {selectedCategory ? `「${selectedCategory}」の問題がありません` : "問題が見つかりません"}
+          </p>
+          {selectedCategory && (
+            <Button className="mt-4" variant="outline" onClick={() => handleCategoryChange(null)}>
+              全問に戻る
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
@@ -207,6 +301,7 @@ export default function PracticePage() {
           </Link>
           <h1 className="text-xl font-semibold">
             問題 {currentIndex + 1} / {questions.length}
+            {selectedCategory && <span className="text-muted-foreground font-normal ml-2">({selectedCategory})</span>}
           </h1>
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -215,6 +310,39 @@ export default function PracticePage() {
           <span className="text-muted-foreground">{answeredCount}回答</span>
         </div>
       </div>
+
+      {hasCategories && categories && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Layers className="w-4 h-4" />
+            <span>分野を選択</span>
+          </div>
+          <ScrollArea className="w-full whitespace-nowrap">
+            <div className="flex gap-2 pb-2">
+              <Button
+                variant={selectedCategory === null ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleCategoryChange(null)}
+                data-testid="button-category-all"
+              >
+                全問 ({totalQuestionCount})
+              </Button>
+              {categories.map((cat) => (
+                <Button
+                  key={cat.category}
+                  variant={selectedCategory === cat.category ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleCategoryChange(cat.category)}
+                  data-testid={`button-category-${cat.category}`}
+                >
+                  {cat.category} ({cat.count})
+                </Button>
+              ))}
+            </div>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </div>
+      )}
 
       <Progress value={progressPercent} className="h-2" />
 
