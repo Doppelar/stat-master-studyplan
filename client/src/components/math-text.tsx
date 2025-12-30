@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { InlineMath, BlockMath } from "react-katex";
+import { sanitizeMathInput } from "@/lib/math";
 
 interface MathTextProps {
   text: string | null | undefined;
@@ -25,7 +26,6 @@ class MathErrorBoundary extends Component<
   }
 
   componentDidCatch() {
-    // Silently catch KaTeX errors
   }
 
   render() {
@@ -74,7 +74,7 @@ function parseText(text: string): Segment[] {
         break;
       }
       const mathContent = remaining.slice(nextStart + 2, endMarker);
-      segments.push({ type: "block", content: mathContent });
+      segments.push({ type: "block", content: sanitizeMathInput(mathContent) });
       remaining = remaining.slice(endMarker + 2);
     } else {
       const endMarker = remaining.indexOf("\\)", nextStart + 2);
@@ -83,12 +83,17 @@ function parseText(text: string): Segment[] {
         break;
       }
       const mathContent = remaining.slice(nextStart + 2, endMarker);
-      segments.push({ type: "inline", content: mathContent });
+      segments.push({ type: "inline", content: sanitizeMathInput(mathContent) });
       remaining = remaining.slice(endMarker + 2);
     }
   }
 
   return segments;
+}
+
+function renderMathError(error: Error, math: string) {
+  console.warn("KaTeX rendering error:", error.message);
+  return <span className="text-muted-foreground">{math}</span>;
 }
 
 export function MathText({ text, className }: MathTextProps) {
@@ -105,7 +110,10 @@ export function MathText({ text, className }: MathTextProps) {
         if (segment.type === "inline") {
           return (
             <MathErrorBoundary key={index} fallback={<span>\({segment.content}\)</span>}>
-              <InlineMath math={segment.content} />
+              <InlineMath 
+                math={segment.content} 
+                renderError={(error) => renderMathError(error, segment.content)}
+              />
             </MathErrorBoundary>
           );
         }
@@ -113,7 +121,10 @@ export function MathText({ text, className }: MathTextProps) {
           return (
             <MathErrorBoundary key={index} fallback={<span>$${segment.content}$$</span>}>
               <span style={{ display: "block", textAlign: "center", margin: "0.5em 0" }}>
-                <BlockMath math={segment.content} />
+                <BlockMath 
+                  math={segment.content} 
+                  renderError={(error) => renderMathError(error, segment.content)}
+                />
               </span>
             </MathErrorBoundary>
           );
