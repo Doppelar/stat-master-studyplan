@@ -11,6 +11,7 @@ import {
   TrendingUp,
   BookOpen,
   AlertTriangle,
+  Star,
 } from "lucide-react";
 
 export default function ProgressPage() {
@@ -244,6 +245,25 @@ export default function ProgressPage() {
           </CardContent>
         </Card>
       </div>
+
+      {stats && stats.overcomeQuestionsCount > 0 && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2">
+              <Star className="w-5 h-5" />
+              克服問題
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center py-4">
+              <div className="text-4xl font-bold text-chart-2" data-testid="text-overcome-count">
+                {stats.overcomeQuestionsCount}
+              </div>
+              <p className="text-muted-foreground mt-2">問マークされています</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {stats?.categoryStats && stats.categoryStats.length > 0 && (
         <Card>

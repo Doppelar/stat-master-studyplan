@@ -22,6 +22,7 @@ export const schemaStatus = {
   questionsHasImageUrls: true,
   questionsHasExplanationImageUrls: true,
   questionsHasAnswerMode: true,
+  questionsHasReviewLater: false,
   choicesHasImageUrl: true,
   checked: false,
 };
@@ -140,6 +141,7 @@ export async function checkSchemaStatus(): Promise<void> {
     schemaStatus.questionsHasImageUrls = true;
     schemaStatus.questionsHasExplanationImageUrls = true;
     schemaStatus.questionsHasAnswerMode = true;
+    schemaStatus.questionsHasReviewLater = true;
     schemaStatus.choicesHasImageUrl = true;
 
     if (migrations.length > 0) {

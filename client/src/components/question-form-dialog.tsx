@@ -89,6 +89,7 @@ export function QuestionFormDialog({
       instruction: "",
       choiceLabelStyle: "alphabet" as ChoiceLabelStyle,
       answerMode: "single" as AnswerMode,
+      reviewLater: false,
       explanation: "",
       explanationImageUrls: [],
       referenceUrl: "",
@@ -129,6 +130,7 @@ export function QuestionFormDialog({
         instruction: editingQuestion.instruction || "",
         choiceLabelStyle: (editingQuestion.choiceLabelStyle as ChoiceLabelStyle) || "alphabet",
         answerMode: ((editingQuestion as any).answerMode as AnswerMode) || "single",
+        reviewLater: (editingQuestion as any).reviewLater ?? false,
         explanation: editingQuestion.explanation || "",
         explanationImageUrls: existingExplanationImages,
         referenceUrl: editingQuestion.referenceUrl || "",
@@ -151,6 +153,7 @@ export function QuestionFormDialog({
         instruction: "",
         choiceLabelStyle: "alphabet",
         answerMode: "single",
+        reviewLater: false,
         explanation: "",
         explanationImageUrls: [],
         referenceUrl: "",
@@ -268,6 +271,7 @@ export function QuestionFormDialog({
         instruction: data.instruction,
         choiceLabelStyle: data.choiceLabelStyle,
         answerMode: data.answerMode,
+        reviewLater: data.reviewLater,
         explanation: data.explanation,
         explanationImageUrls: data.explanationImageUrls,
         referenceUrl: data.referenceUrl,
@@ -313,6 +317,7 @@ export function QuestionFormDialog({
         instruction: data.instruction,
         choiceLabelStyle: data.choiceLabelStyle,
         answerMode: data.answerMode,
+        reviewLater: data.reviewLater,
         explanation: data.explanation,
         explanationImageUrls: data.explanationImageUrls,
         referenceUrl: data.referenceUrl,
@@ -629,6 +634,23 @@ export function QuestionFormDialog({
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="reviewLater"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-3">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      data-testid="checkbox-review-later"
+                    />
+                  </FormControl>
+                  <FormLabel className="!mt-0 cursor-pointer">後で復習（克服問題としてマーク）</FormLabel>
+                </FormItem>
+              )}
+            />
 
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">

@@ -220,6 +220,7 @@ export type ProgressStats = {
   totalAnswered: number;
   totalCorrect: number;
   accuracyRate: number;
+  overcomeQuestionsCount: number;
   subjectStats: {
     subjectId: string;
     subjectName: string;
