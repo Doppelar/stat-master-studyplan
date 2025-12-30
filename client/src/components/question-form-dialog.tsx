@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, startTransition } from "react";
+import { useState, useRef, useEffect, startTransition, useCallback } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -274,16 +274,14 @@ export function QuestionFormDialog({
       });
     },
     onSuccess: () => {
+      resetFormState();
+      startTransition(() => {
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      });
+      toast({ title: "問題を追加しました" });
       onOpenChange(false);
-      setTimeout(() => {
-        resetFormState();
-        startTransition(() => {
-          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-        });
-        toast({ title: "問題を追加しました" });
-      }, 500);
     },
     onError: (error: Error) => {
       toast({
@@ -320,16 +318,14 @@ export function QuestionFormDialog({
       });
     },
     onSuccess: () => {
+      resetFormState();
+      startTransition(() => {
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      });
+      toast({ title: "問題を更新しました" });
       onOpenChange(false);
-      setTimeout(() => {
-        resetFormState();
-        startTransition(() => {
-          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-        });
-        toast({ title: "問題を更新しました" });
-      }, 500);
     },
     onError: (error: Error) => {
       toast({
@@ -340,26 +336,19 @@ export function QuestionFormDialog({
     },
   });
 
-  const resetFormState = () => {
-    form.reset();
+  const resetFormState = useCallback(() => {
     setUploadedImageUrls([]);
     setUploadedExplanationImageUrls([]);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-    if (explanationFileInputRef.current) {
-      explanationFileInputRef.current.value = "";
-    }
-  };
+  }, []);
 
   const handleCancel = () => {
     onOpenChange(false);
-    setTimeout(() => {
-      resetFormState();
-    }, 50);
   };
 
   const onSubmit = (data: QuestionFormData) => {
+    if (createMutation.isPending || updateMutation.isPending) {
+      return;
+    }
     console.log("[QuestionForm] Submitting:", { isEditing, data });
     if (isEditing && editingQuestion) {
       updateMutation.mutate({ ...data, id: editingQuestion.id });
@@ -408,7 +397,9 @@ export function QuestionFormDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next);
+        if (!isPending) {
+          onOpenChange(next);
+        }
       }}
     >
       <DialogContent className="max-w-2xl max-h-[85dvh] overflow-y-auto">
