@@ -4,6 +4,7 @@ import {
   questions,
   choices,
   answerHistory,
+  userReviewMarks,
   type User,
   type InsertUser,
   type Subject,
@@ -17,6 +18,7 @@ import {
   type QuestionWithChoices,
   type SubjectWithStats,
   type ProgressStats,
+  type UserReviewMark,
 } from "@shared/schema";
 import { db, pool, schemaStatus } from "./db";
 import { eq, and, sql, desc, inArray } from "drizzle-orm";
@@ -35,7 +37,7 @@ export interface IStorage {
   deleteSubject(id: string): Promise<void>;
 
   // Questions
-  getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean): Promise<QuestionWithChoices[]>;
+  getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean, userId?: string): Promise<QuestionWithChoices[]>;
   getCategoriesBySubjectId(subjectId: string): Promise<{ category: string; count: number }[]>;
   getQuestion(id: string): Promise<Question | undefined>;
   createQuestion(
@@ -61,6 +63,10 @@ export interface IStorage {
 
   // Progress Stats
   getProgressStats(userId: string): Promise<ProgressStats>;
+
+  // User Review Marks
+  getUserReviewMarks(userId: string): Promise<string[]>;
+  toggleUserReviewMark(userId: string, questionId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -193,7 +199,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Questions
-  async getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean): Promise<QuestionWithChoices[]> {
+  async getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean, userId?: string): Promise<QuestionWithChoices[]> {
     let whereClause = "WHERE subject_id = $1";
     const params: any[] = [subjectId];
     let paramIndex = 2;
@@ -204,8 +210,11 @@ export class DatabaseStorage implements IStorage {
       paramIndex++;
     }
     
-    if (reviewLaterOnly && schemaStatus.questionsHasReviewLater) {
-      whereClause += " AND review_later = true";
+    // If reviewLaterOnly is set and we have a userId, use the user_review_marks table
+    if (reviewLaterOnly && userId) {
+      whereClause += ` AND id IN (SELECT question_id FROM user_review_marks WHERE user_id = $${paramIndex})`;
+      params.push(userId);
+      paramIndex++;
     }
     
     whereClause += " ORDER BY created_at";
@@ -556,13 +565,11 @@ export class DatabaseStorage implements IStorage {
     // Get recent history
     const recentHistory = await this.getHistoryByUserId(userId);
 
-    // Get overcome questions count (reviewLater = true)
+    // Get overcome questions count (user-specific review marks)
     let overcomeQuestionsCount = 0;
-    if (schemaStatus.questionsHasReviewLater) {
-      const overcomeQuery = `SELECT COUNT(*) as count FROM questions WHERE review_later = true`;
-      const overcomeResult = await pool.query(overcomeQuery);
-      overcomeQuestionsCount = Number(overcomeResult.rows[0]?.count || 0);
-    }
+    const overcomeQuery = `SELECT COUNT(*) as count FROM user_review_marks WHERE user_id = $1`;
+    const overcomeResult = await pool.query(overcomeQuery, [userId]);
+    overcomeQuestionsCount = Number(overcomeResult.rows[0]?.count || 0);
 
     return {
       totalQuestions,
@@ -574,6 +581,39 @@ export class DatabaseStorage implements IStorage {
       categoryStats,
       recentHistory: recentHistory.slice(0, 20),
     };
+  }
+
+  // User Review Marks
+  async getUserReviewMarks(userId: string): Promise<string[]> {
+    const result = await pool.query(
+      `SELECT question_id FROM user_review_marks WHERE user_id = $1`,
+      [userId]
+    );
+    return result.rows.map(row => row.question_id);
+  }
+
+  async toggleUserReviewMark(userId: string, questionId: string): Promise<boolean> {
+    // Check if mark exists
+    const existing = await pool.query(
+      `SELECT id FROM user_review_marks WHERE user_id = $1 AND question_id = $2`,
+      [userId, questionId]
+    );
+
+    if (existing.rows.length > 0) {
+      // Remove the mark
+      await pool.query(
+        `DELETE FROM user_review_marks WHERE user_id = $1 AND question_id = $2`,
+        [userId, questionId]
+      );
+      return false; // Mark removed
+    } else {
+      // Add the mark
+      await pool.query(
+        `INSERT INTO user_review_marks (user_id, question_id) VALUES ($1, $2)`,
+        [userId, questionId]
+      );
+      return true; // Mark added
+    }
   }
 }
 

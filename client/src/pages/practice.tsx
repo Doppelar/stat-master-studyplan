@@ -76,6 +76,10 @@ export default function PracticePage() {
     enabled: !!subjectId,
   });
 
+  const { data: reviewMarks = [] } = useQuery<string[]>({
+    queryKey: ["/api/review-marks"],
+  });
+
   const handleCategoryChange = (category: string | null) => {
     setSelectedCategory(category);
     setCurrentIndex(0);
@@ -99,6 +103,22 @@ export default function PracticePage() {
     setCorrectCount(0);
     setAnsweredCount(0);
   };
+
+  const toggleReviewMarkMutation = useMutation({
+    mutationFn: (questionId: string) =>
+      apiRequest("POST", `/api/review-marks/${questionId}`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/review-marks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/progress/stats"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: error.message,
+      });
+    },
+  });
 
   const submitAnswerMutation = useMutation({
     mutationFn: (data: { questionId: string; selectedChoiceIds: string[]; isCorrect: boolean }) =>
@@ -441,11 +461,23 @@ export default function PracticePage() {
 
       <Card data-testid={`card-question-${question.id}`}>
         <CardContent className="p-6 md:p-8">
-          <div className="flex items-center gap-2 mb-4 flex-wrap">
-            <Badge variant="secondary">問{currentIndex + 1}</Badge>
-            {question.category && (
-              <Badge variant="outline">{question.category}</Badge>
-            )}
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant="secondary">問{currentIndex + 1}</Badge>
+              {question.category && (
+                <Badge variant="outline">{question.category}</Badge>
+              )}
+            </div>
+            <Button
+              size="icon"
+              variant={reviewMarks.includes(question.id) ? "default" : "ghost"}
+              onClick={() => toggleReviewMarkMutation.mutate(question.id)}
+              disabled={toggleReviewMarkMutation.isPending}
+              data-testid="button-toggle-review-mark"
+              title={reviewMarks.includes(question.id) ? "復習マークを外す" : "後で復習する"}
+            >
+              <BookmarkCheck className="w-5 h-5" />
+            </Button>
           </div>
 
           <div className="text-lg md:text-xl font-medium mb-4" data-testid="text-question">

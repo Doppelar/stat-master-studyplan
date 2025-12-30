@@ -543,7 +543,8 @@ export async function registerRoutes(
     try {
       const category = req.query.category as string | undefined;
       const reviewLaterOnly = req.query.reviewLater === "true";
-      const questions = await storage.getQuestionsBySubjectId(req.params.id, category, reviewLaterOnly);
+      const userId = req.session.userId;
+      const questions = await storage.getQuestionsBySubjectId(req.params.id, category, reviewLaterOnly, userId);
       res.json(questions);
     } catch (error) {
       console.error("Get questions error:", error);
@@ -659,6 +660,30 @@ export async function registerRoutes(
         message: "進捗情報の取得に失敗しました",
         error: error?.message || "Unknown error"
       });
+    }
+  });
+
+  // User review marks routes
+  app.get("/api/review-marks", requireAuth, async (req, res) => {
+    try {
+      const marks = await storage.getUserReviewMarks(req.session.userId!);
+      res.json(marks);
+    } catch (error) {
+      console.error("Get review marks error:", error);
+      res.status(500).json({ message: "復習マークの取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/review-marks/:questionId", requireAuth, async (req, res) => {
+    try {
+      const isMarked = await storage.toggleUserReviewMark(
+        req.session.userId!,
+        req.params.questionId
+      );
+      res.json({ isMarked });
+    } catch (error) {
+      console.error("Toggle review mark error:", error);
+      res.status(500).json({ message: "復習マークの更新に失敗しました" });
     }
   });
 

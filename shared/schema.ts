@@ -118,6 +118,25 @@ export const answerHistoryRelations = relations(answerHistory, ({ one }) => ({
   }),
 }));
 
+// User Review Marks table - per-user "後で復習" marks
+export const userReviewMarks = pgTable("user_review_marks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  questionId: varchar("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const userReviewMarksRelations = relations(userReviewMarks, ({ one }) => ({
+  user: one(users, {
+    fields: [userReviewMarks.userId],
+    references: [users.id],
+  }),
+  question: one(questions, {
+    fields: [userReviewMarks.questionId],
+    references: [questions.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
@@ -188,6 +207,10 @@ export const insertAnswerHistorySchema = createInsertSchema(answerHistory).pick(
   selectedChoiceIds: z.array(z.string()).default([]),
 });
 
+export const insertUserReviewMarkSchema = createInsertSchema(userReviewMarks).pick({
+  questionId: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -203,6 +226,9 @@ export type Choice = typeof choices.$inferSelect;
 
 export type InsertAnswerHistory = z.infer<typeof insertAnswerHistorySchema>;
 export type AnswerHistory = typeof answerHistory.$inferSelect;
+
+export type InsertUserReviewMark = z.infer<typeof insertUserReviewMarkSchema>;
+export type UserReviewMark = typeof userReviewMarks.$inferSelect;
 
 // Extended types for frontend
 export type QuestionWithChoices = Question & {
