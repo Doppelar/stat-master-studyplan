@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ReactNode, Fragment } from "react";
 import { InlineMath, BlockMath } from "react-katex";
 import { sanitizeMathInput } from "@/lib/math";
 
@@ -11,6 +11,16 @@ type Segment =
   | { type: "text"; content: string }
   | { type: "inline"; content: string }
   | { type: "block"; content: string };
+
+function renderTextWithLineBreaks(text: string): ReactNode {
+  const lines = text.split('\n');
+  return lines.map((line, i) => (
+    <Fragment key={i}>
+      {line}
+      {i < lines.length - 1 && <br />}
+    </Fragment>
+  ));
+}
 
 class MathErrorBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
@@ -105,7 +115,7 @@ export function MathText({ text, className }: MathTextProps) {
     <span className={className} style={{ whiteSpace: "pre-wrap" }}>
       {segments.map((segment, index) => {
         if (segment.type === "text") {
-          return <span key={index}>{segment.content}</span>;
+          return <span key={index}>{renderTextWithLineBreaks(segment.content)}</span>;
         }
         if (segment.type === "inline") {
           return (
