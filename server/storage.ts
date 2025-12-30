@@ -571,6 +571,23 @@ export class DatabaseStorage implements IStorage {
     const overcomeResult = await pool.query(overcomeQuery, [userId]);
     overcomeQuestionsCount = Number(overcomeResult.rows[0]?.count || 0);
 
+    // Get review marks by category
+    const reviewMarksByCategoryQuery = `
+      SELECT s.name as subject_name, COALESCE(q.category, '未分類') as category, COUNT(*) as count
+      FROM user_review_marks urm
+      INNER JOIN questions q ON urm.question_id = q.id
+      INNER JOIN subjects s ON q.subject_id = s.id
+      WHERE urm.user_id = $1
+      GROUP BY s.name, COALESCE(q.category, '未分類')
+      ORDER BY s.name, category
+    `;
+    const reviewMarksByCategoryResult = await pool.query(reviewMarksByCategoryQuery, [userId]);
+    const reviewMarksByCategory = reviewMarksByCategoryResult.rows.map(row => ({
+      subjectName: row.subject_name,
+      category: row.category,
+      count: Number(row.count),
+    }));
+
     return {
       totalQuestions,
       totalAnswered,
@@ -579,6 +596,7 @@ export class DatabaseStorage implements IStorage {
       overcomeQuestionsCount,
       subjectStats,
       categoryStats,
+      reviewMarksByCategory,
       recentHistory: recentHistory.slice(0, 20),
     };
   }

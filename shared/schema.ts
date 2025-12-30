@@ -261,6 +261,11 @@ export type ProgressStats = {
     correct: number;
     accuracy: number;
   }[];
+  reviewMarksByCategory: {
+    subjectName: string;
+    category: string;
+    count: number;
+  }[];
   recentHistory: (AnswerHistory & {
     question: Question;
   })[];

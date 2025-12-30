@@ -253,14 +253,34 @@ export default function ProgressPage() {
               <Star className="w-5 h-5" />
               克服問題
             </CardTitle>
+            <span className="text-2xl font-bold text-chart-2" data-testid="text-overcome-count">
+              {stats.overcomeQuestionsCount}問
+            </span>
           </CardHeader>
           <CardContent>
-            <div className="text-center py-4">
-              <div className="text-4xl font-bold text-chart-2" data-testid="text-overcome-count">
-                {stats.overcomeQuestionsCount}
+            {stats.reviewMarksByCategory && stats.reviewMarksByCategory.length > 0 ? (
+              <div className="space-y-3">
+                {stats.reviewMarksByCategory.map((item, index) => (
+                  <div
+                    key={`${item.subjectName}-${item.category}-${index}`}
+                    className="flex items-center justify-between gap-4 p-3 border rounded-lg"
+                    data-testid={`review-mark-category-${index}`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{item.subjectName}</p>
+                      <p className="text-sm text-muted-foreground truncate">{item.category}</p>
+                    </div>
+                    <div className="text-lg font-bold text-chart-2 shrink-0">
+                      {item.count}問
+                    </div>
+                  </div>
+                ))}
               </div>
-              <p className="text-muted-foreground mt-2">問マークされています</p>
-            </div>
+            ) : (
+              <p className="text-center text-muted-foreground py-4">
+                マークされた問題がありません
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
