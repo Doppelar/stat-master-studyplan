@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, startTransition } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -263,11 +263,13 @@ export function QuestionFormDialog({
       onOpenChange(false);
       setTimeout(() => {
         resetFormState();
-        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+        startTransition(() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+        });
         toast({ title: "問題を追加しました" });
-      }, 300);
+      }, 500);
     },
     onError: (error: Error) => {
       toast({
@@ -294,11 +296,13 @@ export function QuestionFormDialog({
       onOpenChange(false);
       setTimeout(() => {
         resetFormState();
-        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+        startTransition(() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+        });
         toast({ title: "問題を更新しました" });
-      }, 300);
+      }, 500);
     },
     onError: (error: Error) => {
       toast({

@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from "react";
 import { InlineMath, BlockMath } from "react-katex";
 
 interface MathTextProps {
@@ -9,6 +10,31 @@ type Segment =
   | { type: "text"; content: string }
   | { type: "inline"; content: string }
   | { type: "block"; content: string };
+
+class MathErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: ReactNode; fallback: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    // Silently catch KaTeX errors
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
 
 function parseText(text: string): Segment[] {
   const segments: Segment[] = [];
@@ -77,22 +103,20 @@ export function MathText({ text, className }: MathTextProps) {
           return <span key={index}>{segment.content}</span>;
         }
         if (segment.type === "inline") {
-          try {
-            return <InlineMath key={index} math={segment.content} />;
-          } catch {
-            return <span key={index}>\({segment.content}\)</span>;
-          }
+          return (
+            <MathErrorBoundary key={index} fallback={<span>\({segment.content}\)</span>}>
+              <InlineMath math={segment.content} />
+            </MathErrorBoundary>
+          );
         }
         if (segment.type === "block") {
-          try {
-            return (
-              <span key={index} style={{ display: "block", textAlign: "center", margin: "0.5em 0" }}>
+          return (
+            <MathErrorBoundary key={index} fallback={<span>$${segment.content}$$</span>}>
+              <span style={{ display: "block", textAlign: "center", margin: "0.5em 0" }}>
                 <BlockMath math={segment.content} />
               </span>
-            );
-          } catch {
-            return <span key={index}>$${segment.content}$$</span>;
-          }
+            </MathErrorBoundary>
+          );
         }
         return null;
       })}
