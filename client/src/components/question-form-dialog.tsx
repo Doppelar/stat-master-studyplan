@@ -333,12 +333,19 @@ export function QuestionFormDialog({
   };
 
   const onSubmit = (data: QuestionFormData) => {
+    console.log("[QuestionForm] Submitting:", { isEditing, data });
     if (isEditing && editingQuestion) {
       updateMutation.mutate({ ...data, id: editingQuestion.id });
     } else {
       createMutation.mutate(data);
     }
   };
+
+  // Log form errors for debugging
+  const formErrors = form.formState.errors;
+  if (Object.keys(formErrors).length > 0) {
+    console.log("[QuestionForm] Validation errors:", formErrors);
+  }
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
