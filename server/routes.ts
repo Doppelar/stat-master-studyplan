@@ -542,7 +542,8 @@ export async function registerRoutes(
   app.get("/api/subjects/:id/questions", requireAuth, async (req, res) => {
     try {
       const category = req.query.category as string | undefined;
-      const questions = await storage.getQuestionsBySubjectId(req.params.id, category);
+      const reviewLaterOnly = req.query.reviewLater === "true";
+      const questions = await storage.getQuestionsBySubjectId(req.params.id, category, reviewLaterOnly);
       res.json(questions);
     } catch (error) {
       console.error("Get questions error:", error);

@@ -22,6 +22,7 @@ import {
   Home,
   Layers,
   Send,
+  BookmarkCheck,
 } from "lucide-react";
 import { MathText } from "@/components/math-text";
 import { ImageLightbox } from "@/components/image-lightbox";
@@ -40,6 +41,7 @@ export default function PracticePage() {
   const subjectId = params?.id;
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [reviewLaterOnly, setReviewLaterOnly] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answerState, setAnswerState] = useState<AnswerState>({
     selectedChoiceIds: [],
@@ -60,11 +62,13 @@ export default function PracticePage() {
   });
 
   const { data: questions, isLoading: questionsLoading } = useQuery<QuestionWithChoices[]>({
-    queryKey: ["/api/subjects", subjectId, "questions", selectedCategory],
+    queryKey: ["/api/subjects", subjectId, "questions", selectedCategory, reviewLaterOnly],
     queryFn: async () => {
-      const url = selectedCategory 
-        ? `/api/subjects/${subjectId}/questions?category=${encodeURIComponent(selectedCategory)}`
-        : `/api/subjects/${subjectId}/questions`;
+      const params = new URLSearchParams();
+      if (selectedCategory) params.set("category", selectedCategory);
+      if (reviewLaterOnly) params.set("reviewLater", "true");
+      const queryString = params.toString();
+      const url = `/api/subjects/${subjectId}/questions${queryString ? `?${queryString}` : ""}`;
       const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch questions");
       return res.json();
@@ -74,6 +78,18 @@ export default function PracticePage() {
 
   const handleCategoryChange = (category: string | null) => {
     setSelectedCategory(category);
+    setCurrentIndex(0);
+    setAnswerState({
+      selectedChoiceIds: [],
+      isAnswered: false,
+      isCorrect: null,
+    });
+    setCorrectCount(0);
+    setAnsweredCount(0);
+  };
+
+  const handleReviewLaterToggle = () => {
+    setReviewLaterOnly((prev) => !prev);
     setCurrentIndex(0);
     setAnswerState({
       selectedChoiceIds: [],
@@ -213,47 +229,75 @@ export default function PracticePage() {
           <h1 className="text-xl font-semibold">練習モード</h1>
         </div>
 
-        {hasCategories && categories && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Layers className="w-4 h-4" />
-              <span>分野を選択</span>
-            </div>
-            <ScrollArea className="w-full whitespace-nowrap">
-              <div className="flex gap-2 pb-2">
-                <Button
-                  variant={selectedCategory === null ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleCategoryChange(null)}
-                  data-testid="button-category-all"
-                >
-                  全問 ({totalQuestionCount})
-                </Button>
-                {categories.map((cat) => (
-                  <Button
-                    key={cat.category}
-                    variant={selectedCategory === cat.category ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => handleCategoryChange(cat.category)}
-                    data-testid={`button-category-${cat.category}`}
-                  >
-                    {cat.category} ({cat.count})
-                  </Button>
-                ))}
+        <div className="space-y-3">
+          {hasCategories && categories && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Layers className="w-4 h-4" />
+                <span>分野を選択</span>
               </div>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
+              <ScrollArea className="w-full whitespace-nowrap">
+                <div className="flex gap-2 pb-2">
+                  <Button
+                    variant={selectedCategory === null ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handleCategoryChange(null)}
+                    data-testid="button-category-all"
+                  >
+                    全問 ({totalQuestionCount})
+                  </Button>
+                  {categories.map((cat) => (
+                    <Button
+                      key={cat.category}
+                      variant={selectedCategory === cat.category ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handleCategoryChange(cat.category)}
+                      data-testid={`button-category-${cat.category}`}
+                    >
+                      {cat.category} ({cat.count})
+                    </Button>
+                  ))}
+                </div>
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant={reviewLaterOnly ? "default" : "outline"}
+              size="sm"
+              onClick={handleReviewLaterToggle}
+              data-testid="button-review-later-filter-empty"
+              className={reviewLaterOnly ? "toggle-elevate toggle-elevated" : "toggle-elevate"}
+            >
+              <BookmarkCheck className="w-4 h-4 mr-1" />
+              後で復習のみ
+            </Button>
           </div>
-        )}
+        </div>
 
         <div className="text-center py-8">
           <p className="text-muted-foreground">
-            {selectedCategory ? `「${selectedCategory}」の問題がありません` : "問題が見つかりません"}
+            {reviewLaterOnly 
+              ? "「後で復習」マークされた問題がありません" 
+              : selectedCategory 
+                ? `「${selectedCategory}」の問題がありません` 
+                : "問題が見つかりません"}
           </p>
-          {selectedCategory && (
-            <Button className="mt-4" variant="outline" onClick={() => handleCategoryChange(null)}>
-              全問に戻る
-            </Button>
+          {(selectedCategory || reviewLaterOnly) && (
+            <div className="flex gap-2 justify-center mt-4">
+              {reviewLaterOnly && (
+                <Button variant="outline" onClick={handleReviewLaterToggle}>
+                  全問を表示
+                </Button>
+              )}
+              {selectedCategory && (
+                <Button variant="outline" onClick={() => handleCategoryChange(null)}>
+                  全分野に戻る
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -330,6 +374,7 @@ export default function PracticePage() {
           <h1 className="text-xl font-semibold">
             問題 {currentIndex + 1} / {questions.length}
             {selectedCategory && <span className="text-muted-foreground font-normal ml-2">({selectedCategory})</span>}
+            {reviewLaterOnly && <span className="text-muted-foreground font-normal ml-2">(後で復習)</span>}
           </h1>
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -339,38 +384,58 @@ export default function PracticePage() {
         </div>
       </div>
 
-      {hasCategories && categories && (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Layers className="w-4 h-4" />
-            <span>分野を選択</span>
-          </div>
-          <ScrollArea className="w-full whitespace-nowrap">
-            <div className="flex gap-2 pb-2">
-              <Button
-                variant={selectedCategory === null ? "default" : "outline"}
-                size="sm"
-                onClick={() => handleCategoryChange(null)}
-                data-testid="button-category-all"
-              >
-                全問 ({totalQuestionCount})
-              </Button>
-              {categories.map((cat) => (
-                <Button
-                  key={cat.category}
-                  variant={selectedCategory === cat.category ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleCategoryChange(cat.category)}
-                  data-testid={`button-category-${cat.category}`}
-                >
-                  {cat.category} ({cat.count})
-                </Button>
-              ))}
+      <div className="space-y-3">
+        {hasCategories && categories && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Layers className="w-4 h-4" />
+              <span>分野を選択</span>
             </div>
-            <ScrollBar orientation="horizontal" />
-          </ScrollArea>
+            <ScrollArea className="w-full whitespace-nowrap">
+              <div className="flex gap-2 pb-2">
+                <Button
+                  variant={selectedCategory === null ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleCategoryChange(null)}
+                  data-testid="button-category-all"
+                >
+                  全問 ({totalQuestionCount})
+                </Button>
+                {categories.map((cat) => (
+                  <Button
+                    key={cat.category}
+                    variant={selectedCategory === cat.category ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handleCategoryChange(cat.category)}
+                    data-testid={`button-category-${cat.category}`}
+                  >
+                    {cat.category} ({cat.count})
+                  </Button>
+                ))}
+              </div>
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant={reviewLaterOnly ? "default" : "outline"}
+            size="sm"
+            onClick={handleReviewLaterToggle}
+            data-testid="button-review-later-filter"
+            className={reviewLaterOnly ? "toggle-elevate toggle-elevated" : "toggle-elevate"}
+          >
+            <BookmarkCheck className="w-4 h-4 mr-1" />
+            後で復習のみ
+          </Button>
+          {reviewLaterOnly && (
+            <span className="text-sm text-muted-foreground">
+              ({questions.length}問)
+            </span>
+          )}
         </div>
-      )}
+      </div>
 
       <Progress value={progressPercent} className="h-2" />
 

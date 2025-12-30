@@ -35,7 +35,7 @@ export interface IStorage {
   deleteSubject(id: string): Promise<void>;
 
   // Questions
-  getQuestionsBySubjectId(subjectId: string, category?: string): Promise<QuestionWithChoices[]>;
+  getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean): Promise<QuestionWithChoices[]>;
   getCategoriesBySubjectId(subjectId: string): Promise<{ category: string; count: number }[]>;
   getQuestion(id: string): Promise<Question | undefined>;
   createQuestion(
@@ -193,14 +193,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Questions
-  async getQuestionsBySubjectId(subjectId: string, category?: string): Promise<QuestionWithChoices[]> {
+  async getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean): Promise<QuestionWithChoices[]> {
     let whereClause = "WHERE subject_id = $1";
     const params: any[] = [subjectId];
+    let paramIndex = 2;
     
     if (category) {
-      whereClause += " AND category = $2";
+      whereClause += ` AND category = $${paramIndex}`;
       params.push(category);
+      paramIndex++;
     }
+    
+    if (reviewLaterOnly && schemaStatus.questionsHasReviewLater) {
+      whereClause += " AND review_later = true";
+    }
+    
     whereClause += " ORDER BY created_at";
     
     const questionsList = await this.getQuestionsRaw(whereClause, params);
