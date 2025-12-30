@@ -264,9 +264,10 @@ export function QuestionFormDialog({
       setTimeout(() => {
         resetFormState();
         queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
         queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
         toast({ title: "問題を追加しました" });
-      }, 50);
+      }, 300);
     },
     onError: (error: Error) => {
       toast({
@@ -294,9 +295,10 @@ export function QuestionFormDialog({
       setTimeout(() => {
         resetFormState();
         queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "questions"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "categories"] });
         queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
         toast({ title: "問題を更新しました" });
-      }, 50);
+      }, 300);
     },
     onError: (error: Error) => {
       toast({
