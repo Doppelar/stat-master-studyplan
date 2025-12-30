@@ -45,7 +45,7 @@ export default function ProgressPage() {
     .slice(0, 5) || [];
 
   return (
-    <div className="p-6 md:p-8 space-y-8 max-w-7xl mx-auto">
+    <div className="p-6 md:p-8 pb-16 space-y-8 max-w-7xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold">進捗状況</h1>
         <p className="text-muted-foreground mt-1">

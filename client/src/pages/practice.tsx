@@ -381,7 +381,7 @@ export default function PracticePage() {
   }
 
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-3xl mx-auto">
+    <div className="p-6 md:p-8 pb-16 space-y-6 max-w-3xl mx-auto">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <Link

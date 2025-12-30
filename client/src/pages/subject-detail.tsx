@@ -110,7 +110,7 @@ export default function SubjectDetailPage() {
   }
 
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-4xl mx-auto">
+    <div className="p-6 md:p-8 pb-16 space-y-6 max-w-4xl mx-auto">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <Link href="/subjects" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-2">
