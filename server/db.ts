@@ -99,6 +99,13 @@ export async function checkSchemaStatus(): Promise<void> {
       migrations.push("answer_mode");
     }
     
+    const hasReviewLater = questionsColumns.includes("review_later");
+    if (!hasReviewLater) {
+      console.log("[SCHEMA] Adding missing 'review_later' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN review_later boolean DEFAULT false`);
+      migrations.push("review_later");
+    }
+    
     // Check choices columns
     const choicesResult = await pool.query(`
       SELECT column_name FROM information_schema.columns 

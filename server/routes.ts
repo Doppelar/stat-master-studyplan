@@ -514,6 +514,7 @@ export async function registerRoutes(
           title: question.title ?? undefined,
           choiceLabelStyle: (question.choiceLabelStyle as "alphabet" | "circleNumber" | "number" | "katakana") || "alphabet",
           answerMode: ((question as any).answerMode as "single" | "multiple") || "single",
+          reviewLater: (question as any).reviewLater ?? false,
         };
 
         const choicesData = question.choices.map((c, idx) => ({

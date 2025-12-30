@@ -95,6 +95,7 @@ export class DatabaseStorage implements IStorage {
     if (schemaStatus.questionsHasChoiceLabelStyle) columns += ", choice_label_style";
     if (schemaStatus.questionsHasExplanationImageUrls) columns += ", explanation_image_urls";
     if (schemaStatus.questionsHasAnswerMode) columns += ", answer_mode";
+    columns += ", review_later";
 
     const query = `SELECT ${columns} FROM questions ${whereClause}`;
     const result = await pool.query(query, params);
@@ -110,6 +111,7 @@ export class DatabaseStorage implements IStorage {
       instruction: row.instruction ?? null,
       choiceLabelStyle: row.choice_label_style ?? "alphabet",
       answerMode: row.answer_mode ?? "single",
+      reviewLater: row.review_later ?? false,
       explanation: row.explanation,
       explanationImageUrls: row.explanation_image_urls ?? [],
       referenceUrl: row.reference_url,
@@ -278,6 +280,9 @@ export class DatabaseStorage implements IStorage {
       columns.push("answer_mode");
       values.push(question.answerMode || "single");
     }
+    
+    columns.push("review_later");
+    values.push(question.reviewLater ?? false);
 
     const placeholders = values.map((_, i) => `$${i + 1}`).join(", ");
     const insertQuery = `INSERT INTO questions (${columns.join(", ")}) VALUES (${placeholders}) RETURNING id`;
@@ -352,6 +357,10 @@ export class DatabaseStorage implements IStorage {
       values.push(question.answerMode || "single");
       paramIndex++;
     }
+    
+    setClauses.push(`review_later = $${paramIndex}`);
+    values.push(question.reviewLater ?? false);
+    paramIndex++;
 
     const updateQuery = `UPDATE questions SET ${setClauses.join(", ")} WHERE id = $1`;
     await pool.query(updateQuery, values);
