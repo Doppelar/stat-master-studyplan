@@ -513,6 +513,7 @@ export async function registerRoutes(
           questionNumber: question.questionNumber ?? undefined,
           title: question.title ?? undefined,
           choiceLabelStyle: (question.choiceLabelStyle as "alphabet" | "circleNumber" | "number" | "katakana") || "alphabet",
+          answerMode: ((question as any).answerMode as "single" | "multiple") || "single",
         };
 
         const choicesData = question.choices.map((c, idx) => ({
@@ -617,10 +618,12 @@ export async function registerRoutes(
   // Answer history routes
   app.post("/api/answers", requireAuth, async (req, res) => {
     try {
-      const { questionId, selectedChoiceId, isCorrect } = req.body;
+      const { questionId, selectedChoiceId, selectedChoiceIds, isCorrect } = req.body;
+      const choiceIds = selectedChoiceIds || (selectedChoiceId ? [selectedChoiceId] : []);
       const history = await storage.createAnswerHistory(req.session.userId!, {
         questionId,
-        selectedChoiceId,
+        selectedChoiceId: choiceIds[0] || "",
+        selectedChoiceIds: choiceIds,
         isCorrect,
       });
       res.json(history);

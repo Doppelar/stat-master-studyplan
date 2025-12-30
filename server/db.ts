@@ -21,6 +21,7 @@ export const schemaStatus = {
   questionsHasChoiceLabelStyle: true,
   questionsHasImageUrls: true,
   questionsHasExplanationImageUrls: true,
+  questionsHasAnswerMode: true,
   choicesHasImageUrl: true,
   checked: false,
 };
@@ -91,6 +92,13 @@ export async function checkSchemaStatus(): Promise<void> {
       migrations.push("explanation_image_urls");
     }
     
+    const hasAnswerMode = questionsColumns.includes("answer_mode");
+    if (!hasAnswerMode) {
+      console.log("[SCHEMA] Adding missing 'answer_mode' column...");
+      await pool.query(`ALTER TABLE questions ADD COLUMN answer_mode text DEFAULT 'single'`);
+      migrations.push("answer_mode");
+    }
+    
     // Check choices columns
     const choicesResult = await pool.query(`
       SELECT column_name FROM information_schema.columns 
@@ -106,9 +114,25 @@ export async function checkSchemaStatus(): Promise<void> {
       migrations.push("choices.image_url");
     }
     
+    // Check answer_history columns
+    const historyResult = await pool.query(`
+      SELECT column_name FROM information_schema.columns 
+      WHERE table_name = 'answer_history'
+    `);
+    const historyColumns = historyResult.rows.map((r: any) => r.column_name);
+    console.log("[SCHEMA] answer_history columns:", historyColumns.join(", "));
+    
+    const hasSelectedChoiceIds = historyColumns.includes("selected_choice_ids");
+    if (!hasSelectedChoiceIds) {
+      console.log("[SCHEMA] Adding missing 'selected_choice_ids' column to answer_history...");
+      await pool.query(`ALTER TABLE answer_history ADD COLUMN selected_choice_ids text[] DEFAULT ARRAY[]::text[]`);
+      migrations.push("answer_history.selected_choice_ids");
+    }
+    
     // Update schema status
     schemaStatus.questionsHasImageUrls = true;
     schemaStatus.questionsHasExplanationImageUrls = true;
+    schemaStatus.questionsHasAnswerMode = true;
     schemaStatus.choicesHasImageUrl = true;
 
     if (migrations.length > 0) {

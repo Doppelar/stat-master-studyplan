@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
-import type { Subject, QuestionWithChoices, Choice, ChoiceLabelStyle } from "@shared/schema";
+import type { Subject, QuestionWithChoices, Choice, ChoiceLabelStyle, AnswerMode } from "@shared/schema";
 import { CHOICE_LABEL_STYLES } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
@@ -20,6 +21,7 @@ import {
   RotateCcw,
   Home,
   Layers,
+  Send,
 } from "lucide-react";
 import { MathText } from "@/components/math-text";
 import { ImageLightbox } from "@/components/image-lightbox";
@@ -27,7 +29,7 @@ import { ImageLightbox } from "@/components/image-lightbox";
 type CategoryInfo = { category: string; count: number };
 
 type AnswerState = {
-  selectedChoiceId: string | null;
+  selectedChoiceIds: string[];
   isAnswered: boolean;
   isCorrect: boolean | null;
 };
@@ -40,7 +42,7 @@ export default function PracticePage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answerState, setAnswerState] = useState<AnswerState>({
-    selectedChoiceId: null,
+    selectedChoiceIds: [],
     isAnswered: false,
     isCorrect: null,
   });
@@ -74,7 +76,7 @@ export default function PracticePage() {
     setSelectedCategory(category);
     setCurrentIndex(0);
     setAnswerState({
-      selectedChoiceId: null,
+      selectedChoiceIds: [],
       isAnswered: false,
       isCorrect: null,
     });
@@ -83,7 +85,7 @@ export default function PracticePage() {
   };
 
   const submitAnswerMutation = useMutation({
-    mutationFn: (data: { questionId: string; selectedChoiceId: string; isCorrect: boolean }) =>
+    mutationFn: (data: { questionId: string; selectedChoiceIds: string[]; isCorrect: boolean }) =>
       apiRequest("POST", "/api/answers", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/progress/stats"] });
@@ -102,33 +104,59 @@ export default function PracticePage() {
   const isComplete = questions && currentIndex >= questions.length;
   const progressPercent = questions ? (answeredCount / questions.length) * 100 : 0;
 
-  function handleSelectChoice(choice: Choice) {
+  const answerMode: AnswerMode = (currentQuestion as any)?.answerMode || "single";
+
+  function handleToggleChoice(choiceId: string) {
     if (answerState.isAnswered) return;
 
-    const isCorrect = choice.isCorrect;
-    setAnswerState({
-      selectedChoiceId: choice.id,
+    if (answerMode === "single") {
+      setAnswerState((prev) => ({
+        ...prev,
+        selectedChoiceIds: prev.selectedChoiceIds.includes(choiceId) ? [] : [choiceId],
+      }));
+    } else {
+      setAnswerState((prev) => ({
+        ...prev,
+        selectedChoiceIds: prev.selectedChoiceIds.includes(choiceId)
+          ? prev.selectedChoiceIds.filter((id) => id !== choiceId)
+          : [...prev.selectedChoiceIds, choiceId],
+      }));
+    }
+  }
+
+  function handleSubmitAnswer() {
+    if (answerState.isAnswered || !currentQuestion) return;
+    if (answerState.selectedChoiceIds.length === 0) return;
+
+    const correctChoiceIds = currentQuestion.choices.filter((c) => c.isCorrect).map((c) => c.id);
+    const selectedSet = new Set(answerState.selectedChoiceIds);
+    const correctSet = new Set(correctChoiceIds);
+
+    const isCorrect =
+      selectedSet.size === correctSet.size &&
+      Array.from(selectedSet).every((id) => correctSet.has(id));
+
+    setAnswerState((prev) => ({
+      ...prev,
       isAnswered: true,
       isCorrect,
-    });
+    }));
     setAnsweredCount((prev) => prev + 1);
     if (isCorrect) {
       setCorrectCount((prev) => prev + 1);
     }
 
-    if (currentQuestion) {
-      submitAnswerMutation.mutate({
-        questionId: currentQuestion.id,
-        selectedChoiceId: choice.id,
-        isCorrect,
-      });
-    }
+    submitAnswerMutation.mutate({
+      questionId: currentQuestion.id,
+      selectedChoiceIds: answerState.selectedChoiceIds,
+      isCorrect,
+    });
   }
 
   function handleNext() {
     setCurrentIndex((prev) => prev + 1);
     setAnswerState({
-      selectedChoiceId: null,
+      selectedChoiceIds: [],
       isAnswered: false,
       isCorrect: null,
     });
@@ -137,7 +165,7 @@ export default function PracticePage() {
   function handleRestart() {
     setCurrentIndex(0);
     setAnswerState({
-      selectedChoiceId: null,
+      selectedChoiceIds: [],
       isAnswered: false,
       isCorrect: null,
     });
@@ -390,7 +418,7 @@ export default function PracticePage() {
               const labels = CHOICE_LABEL_STYLES[labelStyle] || CHOICE_LABEL_STYLES.alphabet;
               
               return question.choices.map((choice, index) => {
-                const isSelected = answerState.selectedChoiceId === choice.id;
+                const isSelected = answerState.selectedChoiceIds.includes(choice.id);
                 const showResult = answerState.isAnswered;
                 const isCorrectChoice = choice.isCorrect;
 
@@ -401,6 +429,8 @@ export default function PracticePage() {
                   } else if (isSelected && !isCorrectChoice) {
                     buttonClass += " bg-destructive/10 border-destructive text-destructive";
                   }
+                } else if (isSelected) {
+                  buttonClass += " border-primary bg-primary/5";
                 }
 
                 const choiceImageUrl = (choice as any).imageUrl;
@@ -409,10 +439,18 @@ export default function PracticePage() {
                     key={choice.id}
                     variant="outline"
                     className={buttonClass}
-                    onClick={() => handleSelectChoice(choice)}
+                    onClick={() => handleToggleChoice(choice.id)}
                     disabled={answerState.isAnswered}
                     data-testid={`button-choice-${index}`}
                   >
+                    {answerMode === "multiple" && !showResult && (
+                      <Checkbox
+                        checked={isSelected}
+                        className="mr-2"
+                        tabIndex={-1}
+                        data-testid={`checkbox-choice-${index}`}
+                      />
+                    )}
                     <span className="mr-3 font-medium shrink-0">
                       {labels[index] || index + 1}.
                     </span>
@@ -437,6 +475,20 @@ export default function PracticePage() {
               });
             })()}
           </div>
+
+          {!answerState.isAnswered && (
+            <div className="mt-6 flex justify-center">
+              <Button
+                onClick={handleSubmitAnswer}
+                disabled={answerState.selectedChoiceIds.length === 0}
+                className="min-w-32"
+                data-testid="button-submit-answer"
+              >
+                <Send className="w-4 h-4 mr-2" />
+                解答する
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
