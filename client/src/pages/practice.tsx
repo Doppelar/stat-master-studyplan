@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -23,6 +22,7 @@ import {
   Layers,
   Send,
   BookmarkCheck,
+  Square,
 } from "lucide-react";
 import { MathText } from "@/components/math-text";
 import { ImageLightbox } from "@/components/image-lightbox";
@@ -209,6 +209,12 @@ export default function PracticePage() {
     setAnsweredCount(0);
   }
 
+  function handleEarlyComplete() {
+    if (questions) {
+      setCurrentIndex(questions.length);
+    }
+  }
+
   const isLoading = subjectLoading || questionsLoading;
 
   if (isLoading) {
@@ -256,30 +262,27 @@ export default function PracticePage() {
                 <Layers className="w-4 h-4" />
                 <span>分野を選択</span>
               </div>
-              <ScrollArea className="w-full whitespace-nowrap">
-                <div className="flex gap-2 pb-2">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant={selectedCategory === null ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleCategoryChange(null)}
+                  data-testid="button-category-all"
+                >
+                  全問 ({totalQuestionCount})
+                </Button>
+                {categories.map((cat) => (
                   <Button
-                    variant={selectedCategory === null ? "default" : "outline"}
+                    key={cat.category}
+                    variant={selectedCategory === cat.category ? "default" : "outline"}
                     size="sm"
-                    onClick={() => handleCategoryChange(null)}
-                    data-testid="button-category-all"
+                    onClick={() => handleCategoryChange(cat.category)}
+                    data-testid={`button-category-${cat.category}`}
                   >
-                    全問 ({totalQuestionCount})
+                    {cat.category} ({cat.count})
                   </Button>
-                  {categories.map((cat) => (
-                    <Button
-                      key={cat.category}
-                      variant={selectedCategory === cat.category ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => handleCategoryChange(cat.category)}
-                      data-testid={`button-category-${cat.category}`}
-                    >
-                      {cat.category} ({cat.count})
-                    </Button>
-                  ))}
-                </div>
-                <ScrollBar orientation="horizontal" />
-              </ScrollArea>
+                ))}
+              </div>
             </div>
           )}
 
@@ -397,10 +400,21 @@ export default function PracticePage() {
             {reviewLaterOnly && <span className="text-muted-foreground font-normal ml-2">(後で復習)</span>}
           </h1>
         </div>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-chart-2 font-medium">{correctCount}正解</span>
-          <span className="text-muted-foreground">/</span>
-          <span className="text-muted-foreground">{answeredCount}回答</span>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-chart-2 font-medium">{correctCount}正解</span>
+            <span className="text-muted-foreground">/</span>
+            <span className="text-muted-foreground">{answeredCount}回答</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleEarlyComplete}
+            data-testid="button-early-complete"
+          >
+            <Square className="w-4 h-4 mr-1" />
+            一時終了
+          </Button>
         </div>
       </div>
 
@@ -411,30 +425,27 @@ export default function PracticePage() {
               <Layers className="w-4 h-4" />
               <span>分野を選択</span>
             </div>
-            <ScrollArea className="w-full whitespace-nowrap">
-              <div className="flex gap-2 pb-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant={selectedCategory === null ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleCategoryChange(null)}
+                data-testid="button-category-all"
+              >
+                全問 ({totalQuestionCount})
+              </Button>
+              {categories.map((cat) => (
                 <Button
-                  variant={selectedCategory === null ? "default" : "outline"}
+                  key={cat.category}
+                  variant={selectedCategory === cat.category ? "default" : "outline"}
                   size="sm"
-                  onClick={() => handleCategoryChange(null)}
-                  data-testid="button-category-all"
+                  onClick={() => handleCategoryChange(cat.category)}
+                  data-testid={`button-category-${cat.category}`}
                 >
-                  全問 ({totalQuestionCount})
+                  {cat.category} ({cat.count})
                 </Button>
-                {categories.map((cat) => (
-                  <Button
-                    key={cat.category}
-                    variant={selectedCategory === cat.category ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => handleCategoryChange(cat.category)}
-                    data-testid={`button-category-${cat.category}`}
-                  >
-                    {cat.category} ({cat.count})
-                  </Button>
-                ))}
-              </div>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
+              ))}
+            </div>
           </div>
         )}
 
