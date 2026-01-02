@@ -38,6 +38,13 @@ export async function checkSchemaStatus(): Promise<void> {
     const subjectsColumns = subjectsResult.rows.map((r: any) => r.column_name);
     console.log("[SCHEMA] subjects columns:", subjectsColumns.join(", "));
 
+    // Add is_public column to subjects if missing
+    const hasIsPublic = subjectsColumns.includes("is_public");
+    if (!hasIsPublic) {
+      console.log("[SCHEMA] Adding missing 'is_public' column to subjects...");
+      await pool.query(`ALTER TABLE subjects ADD COLUMN is_public boolean NOT NULL DEFAULT true`);
+    }
+
     // Check questions columns
     const questionsResult = await pool.query(`
       SELECT column_name FROM information_schema.columns 

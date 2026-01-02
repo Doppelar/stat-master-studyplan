@@ -429,7 +429,9 @@ export async function registerRoutes(
   app.get("/api/subjects", requireAuth, async (req, res) => {
     try {
       console.log("[GET /api/subjects] userId:", req.session.userId);
-      const subjects = await storage.getAllSubjects(req.session.userId!);
+      const user = await storage.getUser(req.session.userId!);
+      const isAdmin = user?.isAdmin || false;
+      const subjects = await storage.getAllSubjects(req.session.userId!, isAdmin);
       res.json(subjects);
     } catch (error: any) {
       console.error("[GET /api/subjects] Error:", error);
@@ -479,6 +481,21 @@ export async function registerRoutes(
     }
   });
 
+  // Toggle subject visibility (admin only)
+  app.patch("/api/subjects/:id/visibility", requireAdmin, async (req, res) => {
+    try {
+      const { isPublic } = req.body;
+      if (typeof isPublic !== "boolean") {
+        return res.status(400).json({ message: "isPublic は boolean で指定してください" });
+      }
+      const subject = await storage.updateSubjectVisibility(req.params.id, isPublic);
+      res.json(subject);
+    } catch (error) {
+      console.error("Update subject visibility error:", error);
+      res.status(500).json({ message: "公開設定の更新に失敗しました" });
+    }
+  });
+
   app.post("/api/subjects/:id/copy", requireAdmin, async (req, res) => {
     try {
       const sourceId = req.params.id;
@@ -496,6 +513,7 @@ export async function registerRoutes(
       const newSubject = await storage.createSubject({
         name: name.trim(),
         description: description || sourceSubject.description,
+        isPublic: true,
       });
 
       const sourceQuestions = await storage.getQuestionsBySubjectId(sourceId);

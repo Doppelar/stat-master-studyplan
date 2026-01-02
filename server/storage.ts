@@ -31,9 +31,10 @@ export interface IStorage {
   updateUserAdmin(id: string, isAdmin: boolean): Promise<void>;
 
   // Subjects (global - shared by all users)
-  getAllSubjects(userId: string): Promise<SubjectWithStats[]>;
+  getAllSubjects(userId: string, isAdmin?: boolean): Promise<SubjectWithStats[]>;
   getSubject(id: string): Promise<Subject | undefined>;
   createSubject(subject: InsertSubject): Promise<Subject>;
+  updateSubjectVisibility(id: string, isPublic: boolean): Promise<Subject>;
   deleteSubject(id: string): Promise<void>;
 
   // Questions
@@ -127,12 +128,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Subjects (global - shared by all users)
-  async getAllSubjects(userId: string): Promise<SubjectWithStats[]> {
-    // Get all subjects (not filtered by user)
-    const allSubjects = await db
-      .select()
-      .from(subjects)
-      .orderBy(desc(subjects.createdAt));
+  async getAllSubjects(userId: string, isAdmin: boolean = false): Promise<SubjectWithStats[]> {
+    // Get subjects (filter by isPublic for non-admin users)
+    let query = db.select().from(subjects);
+    if (!isAdmin) {
+      query = query.where(eq(subjects.isPublic, true)) as typeof query;
+    }
+    const allSubjects = await query.orderBy(desc(subjects.createdAt));
 
     const result: SubjectWithStats[] = [];
 
@@ -192,6 +194,15 @@ export class DatabaseStorage implements IStorage {
       .values(subject)
       .returning();
     return newSubject;
+  }
+
+  async updateSubjectVisibility(id: string, isPublic: boolean): Promise<Subject> {
+    const [updated] = await db
+      .update(subjects)
+      .set({ isPublic })
+      .where(eq(subjects.id, id))
+      .returning();
+    return updated;
   }
 
   async deleteSubject(id: string): Promise<void> {

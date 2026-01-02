@@ -38,7 +38,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Plus, Loader2, Settings, Play, Trash2, Copy } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { BookOpen, Plus, Loader2, Settings, Play, Trash2, Copy, Eye, EyeOff } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -133,6 +135,22 @@ export default function SubjectsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
       toast({ title: "教科を削除しました" });
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "エラー",
+        description: error.message,
+      });
+    },
+  });
+
+  const visibilityMutation = useMutation({
+    mutationFn: ({ id, isPublic }: { id: string; isPublic: boolean }) =>
+      apiRequest("PATCH", `/api/subjects/${id}/visibility`, { isPublic }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      toast({ title: "公開設定を変更しました" });
     },
     onError: (error: Error) => {
       toast({
@@ -278,7 +296,15 @@ export default function SubjectsPage() {
               <CardContent className="p-6">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-lg mb-1 truncate">{subject.name}</h3>
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <h3 className="font-semibold text-lg truncate">{subject.name}</h3>
+                      {isAdmin && !subject.isPublic && (
+                        <Badge variant="secondary" className="text-xs">
+                          <EyeOff className="w-3 h-3 mr-1" />
+                          非公開
+                        </Badge>
+                      )}
+                    </div>
                     {subject.description && (
                       <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
                         {subject.description}
@@ -299,6 +325,29 @@ export default function SubjectsPage() {
                       : "---"}
                   </span>
                 </div>
+
+                {isAdmin && (
+                  <div className="flex items-center justify-between mb-3 py-2 px-3 bg-muted/50 rounded-md">
+                    <div className="flex items-center gap-2 text-sm">
+                      {subject.isPublic ? (
+                        <Eye className="w-4 h-4 text-muted-foreground" />
+                      ) : (
+                        <EyeOff className="w-4 h-4 text-muted-foreground" />
+                      )}
+                      <span className="text-muted-foreground">
+                        {subject.isPublic ? "公開中" : "非公開"}
+                      </span>
+                    </div>
+                    <Switch
+                      checked={subject.isPublic}
+                      onCheckedChange={(checked) =>
+                        visibilityMutation.mutate({ id: subject.id, isPublic: checked })
+                      }
+                      disabled={visibilityMutation.isPending}
+                      data-testid={`switch-visibility-${subject.id}`}
+                    />
+                  </div>
+                )}
 
                 <div className="flex gap-2">
                   <Link href={`/subjects/${subject.id}/practice`} className="flex-1">

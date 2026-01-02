@@ -21,6 +21,7 @@ export const subjects = pgTable("subjects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
+  isPublic: boolean("is_public").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -151,9 +152,11 @@ export const insertUserSchema = createInsertSchema(users).pick({
 export const insertSubjectSchema = createInsertSchema(subjects).pick({
   name: true,
   description: true,
+  isPublic: true,
 }).extend({
   name: z.string().min(1, "教科名を入力してください"),
   description: z.string().optional(),
+  isPublic: z.boolean().default(true),
 });
 
 export const insertQuestionSchema = createInsertSchema(questions).pick({
