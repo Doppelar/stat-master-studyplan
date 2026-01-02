@@ -63,7 +63,7 @@ export interface IStorage {
   ): Promise<(AnswerHistory & { question: Question & { subjectName?: string } })[]>;
 
   // Progress Stats
-  getProgressStats(userId: string): Promise<ProgressStats>;
+  getProgressStats(userId: string, isAdmin: boolean): Promise<ProgressStats>;
 
   // User Review Marks
   getUserReviewMarks(userId: string): Promise<string[]>;
@@ -469,11 +469,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Progress Stats
-  async getProgressStats(userId: string): Promise<ProgressStats> {
-    // Get all subjects (global)
-    const allSubjects = await db
-      .select()
-      .from(subjects);
+  async getProgressStats(userId: string, isAdmin: boolean = false): Promise<ProgressStats> {
+    // Get subjects (filter by isPublic for non-admin users)
+    const allSubjects = isAdmin
+      ? await db.select().from(subjects)
+      : await db.select().from(subjects).where(eq(subjects.isPublic, true));
 
     let totalQuestions = 0;
     const allQuestionIds: string[] = [];
@@ -546,12 +546,20 @@ export class DatabaseStorage implements IStorage {
     >();
 
     // Use raw SQL for the join to only select columns that exist
-    const categoryQuery = `
-      SELECT ah.question_id, ah.is_correct, q.category
-      FROM answer_history ah
-      INNER JOIN questions q ON ah.question_id = q.id
-      WHERE ah.user_id = $1
-    `;
+    const categoryQuery = isAdmin
+      ? `
+        SELECT ah.question_id, ah.is_correct, q.category
+        FROM answer_history ah
+        INNER JOIN questions q ON ah.question_id = q.id
+        WHERE ah.user_id = $1
+      `
+      : `
+        SELECT ah.question_id, ah.is_correct, q.category
+        FROM answer_history ah
+        INNER JOIN questions q ON ah.question_id = q.id
+        INNER JOIN subjects s ON q.subject_id = s.id
+        WHERE ah.user_id = $1 AND s.is_public = true
+      `;
     const categoryResult = await pool.query(categoryQuery, [userId]);
 
     for (const item of categoryResult.rows) {
@@ -578,20 +586,38 @@ export class DatabaseStorage implements IStorage {
 
     // Get overcome questions count (user-specific review marks)
     let overcomeQuestionsCount = 0;
-    const overcomeQuery = `SELECT COUNT(*) as count FROM user_review_marks WHERE user_id = $1`;
+    const overcomeQuery = isAdmin
+      ? `SELECT COUNT(*) as count FROM user_review_marks WHERE user_id = $1`
+      : `
+        SELECT COUNT(*) as count
+        FROM user_review_marks urm
+        INNER JOIN questions q ON urm.question_id = q.id
+        INNER JOIN subjects s ON q.subject_id = s.id
+        WHERE urm.user_id = $1 AND s.is_public = true
+      `;
     const overcomeResult = await pool.query(overcomeQuery, [userId]);
     overcomeQuestionsCount = Number(overcomeResult.rows[0]?.count || 0);
 
     // Get review marks by category
-    const reviewMarksByCategoryQuery = `
-      SELECT s.name as subject_name, COALESCE(q.category, '未分類') as category, COUNT(*) as count
-      FROM user_review_marks urm
-      INNER JOIN questions q ON urm.question_id = q.id
-      INNER JOIN subjects s ON q.subject_id = s.id
-      WHERE urm.user_id = $1
-      GROUP BY s.name, COALESCE(q.category, '未分類')
-      ORDER BY s.name, category
-    `;
+    const reviewMarksByCategoryQuery = isAdmin
+      ? `
+        SELECT s.name as subject_name, COALESCE(q.category, '未分類') as category, COUNT(*) as count
+        FROM user_review_marks urm
+        INNER JOIN questions q ON urm.question_id = q.id
+        INNER JOIN subjects s ON q.subject_id = s.id
+        WHERE urm.user_id = $1
+        GROUP BY s.name, COALESCE(q.category, '未分類')
+        ORDER BY s.name, category
+      `
+      : `
+        SELECT s.name as subject_name, COALESCE(q.category, '未分類') as category, COUNT(*) as count
+        FROM user_review_marks urm
+        INNER JOIN questions q ON urm.question_id = q.id
+        INNER JOIN subjects s ON q.subject_id = s.id
+        WHERE urm.user_id = $1 AND s.is_public = true
+        GROUP BY s.name, COALESCE(q.category, '未分類')
+        ORDER BY s.name, category
+      `;
     const reviewMarksByCategoryResult = await pool.query(reviewMarksByCategoryQuery, [userId]);
     const reviewMarksByCategory = reviewMarksByCategoryResult.rows.map(row => ({
       subjectName: row.subject_name,

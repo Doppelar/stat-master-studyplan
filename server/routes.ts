@@ -668,7 +668,9 @@ export async function registerRoutes(
   app.get("/api/progress/stats", requireAuth, async (req, res) => {
     try {
       console.log("[GET /api/progress/stats] userId:", req.session.userId);
-      const stats = await storage.getProgressStats(req.session.userId!);
+      const user = await storage.getUser(req.session.userId!);
+      const isAdmin = user?.isAdmin || false;
+      const stats = await storage.getProgressStats(req.session.userId!, isAdmin);
       res.json(stats);
     } catch (error: any) {
       console.error("[GET /api/progress/stats] Error:", error);
