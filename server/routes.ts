@@ -580,6 +580,17 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/subjects/:id/practice-progress", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const progress = await storage.getPracticeProgress(userId, req.params.id);
+      res.json(progress);
+    } catch (error) {
+      console.error("Get practice progress error:", error);
+      res.status(500).json({ message: "進捗の取得に失敗しました" });
+    }
+  });
+
   app.post("/api/subjects/:id/questions", requireAdmin, async (req, res) => {
     try {
       const questionData = insertQuestionSchema.parse(req.body);

@@ -65,6 +65,12 @@ export interface IStorage {
   // Progress Stats
   getProgressStats(userId: string, isAdmin: boolean): Promise<ProgressStats>;
 
+  // Practice Progress (for visual indicators)
+  getPracticeProgress(userId: string, subjectId: string): Promise<{
+    lastAnsweredIndex: number;
+    categoryProgress: { category: string; answered: number; total: number }[];
+  }>;
+
   // User Review Marks
   getUserReviewMarks(userId: string): Promise<string[]>;
   toggleUserReviewMark(userId: string, questionId: string): Promise<boolean>;
@@ -636,6 +642,62 @@ export class DatabaseStorage implements IStorage {
       reviewMarksByCategory,
       recentHistory: recentHistory.slice(0, 20),
     };
+  }
+
+  // Practice Progress (for visual indicators)
+  async getPracticeProgress(userId: string, subjectId: string): Promise<{
+    lastAnsweredIndex: number;
+    categoryProgress: { category: string; answered: number; total: number }[];
+  }> {
+    // Get all questions for the subject ordered by question_number
+    const questionsResult = await pool.query(
+      `SELECT id, category, question_number FROM questions WHERE subject_id = $1 ORDER BY question_number ASC`,
+      [subjectId]
+    );
+    const allQuestions = questionsResult.rows;
+
+    if (allQuestions.length === 0) {
+      return { lastAnsweredIndex: -1, categoryProgress: [] };
+    }
+
+    // Get answered question IDs for this user and subject
+    const answeredResult = await pool.query(
+      `SELECT DISTINCT ah.question_id 
+       FROM answer_history ah
+       INNER JOIN questions q ON ah.question_id = q.id
+       WHERE ah.user_id = $1 AND q.subject_id = $2`,
+      [userId, subjectId]
+    );
+    const answeredQuestionIds = new Set(answeredResult.rows.map(r => r.question_id));
+
+    // Find the last answered question index (for "全問" mode)
+    let lastAnsweredIndex = -1;
+    for (let i = allQuestions.length - 1; i >= 0; i--) {
+      if (answeredQuestionIds.has(allQuestions[i].id)) {
+        lastAnsweredIndex = i;
+        break;
+      }
+    }
+
+    // Calculate category progress
+    const categoryMap = new Map<string, { answered: number; total: number }>();
+    for (const q of allQuestions) {
+      const cat = q.category || "未分類";
+      const existing = categoryMap.get(cat) || { answered: 0, total: 0 };
+      existing.total++;
+      if (answeredQuestionIds.has(q.id)) {
+        existing.answered++;
+      }
+      categoryMap.set(cat, existing);
+    }
+
+    const categoryProgress = Array.from(categoryMap.entries()).map(([category, stats]) => ({
+      category,
+      answered: stats.answered,
+      total: stats.total,
+    }));
+
+    return { lastAnsweredIndex, categoryProgress };
   }
 
   // User Review Marks
