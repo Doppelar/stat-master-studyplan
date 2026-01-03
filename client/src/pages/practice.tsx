@@ -23,6 +23,7 @@ import {
   Send,
   BookmarkCheck,
   Square,
+  Play,
 } from "lucide-react";
 import { MathText } from "@/components/math-text";
 import { ImageLightbox } from "@/components/image-lightbox";
@@ -34,6 +35,52 @@ type AnswerState = {
   isAnswered: boolean;
   isCorrect: boolean | null;
 };
+
+type SavedSession = {
+  subjectId: string;
+  questionIds: string[];
+  currentIndex: number;
+  selectedCategory: string | null;
+  reviewLaterOnly: boolean;
+  correctCount: number;
+  answeredCount: number;
+  savedAt: number;
+};
+
+function getSessionKey(subjectId: string) {
+  return `practice_session_${subjectId}`;
+}
+
+function loadSavedSession(subjectId: string): SavedSession | null {
+  try {
+    const saved = localStorage.getItem(getSessionKey(subjectId));
+    if (!saved) return null;
+    const session: SavedSession = JSON.parse(saved);
+    if (session.subjectId !== subjectId) return null;
+    const oneDay = 24 * 60 * 60 * 1000;
+    if (Date.now() - session.savedAt > oneDay) {
+      localStorage.removeItem(getSessionKey(subjectId));
+      return null;
+    }
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session: SavedSession) {
+  try {
+    localStorage.setItem(getSessionKey(session.subjectId), JSON.stringify(session));
+  } catch {
+  }
+}
+
+function clearSession(subjectId: string) {
+  try {
+    localStorage.removeItem(getSessionKey(subjectId));
+  } catch {
+  }
+}
 
 export default function PracticePage() {
   const [, params] = useRoute("/subjects/:id/practice");
@@ -50,6 +97,16 @@ export default function PracticePage() {
   });
   const [correctCount, setCorrectCount] = useState(0);
   const [answeredCount, setAnsweredCount] = useState(0);
+  const [isResuming, setIsResuming] = useState(false);
+  const [resumedQuestionIds, setResumedQuestionIds] = useState<string[] | null>(null);
+  const [savedSession, setSavedSession] = useState<SavedSession | null>(null);
+
+  useEffect(() => {
+    if (subjectId) {
+      const session = loadSavedSession(subjectId);
+      setSavedSession(session);
+    }
+  }, [subjectId]);
 
   const { data: subject, isLoading: subjectLoading } = useQuery<Subject>({
     queryKey: ["/api/subjects", subjectId],
@@ -80,7 +137,40 @@ export default function PracticePage() {
     queryKey: ["/api/review-marks"],
   });
 
+  const orderedQuestions = (() => {
+    if (!questions) return undefined;
+    if (isResuming && resumedQuestionIds) {
+      const questionMap = new Map(questions.map(q => [q.id, q]));
+      const ordered: QuestionWithChoices[] = [];
+      for (const id of resumedQuestionIds) {
+        const q = questionMap.get(id);
+        if (q) ordered.push(q);
+      }
+      return ordered;
+    }
+    return questions;
+  })();
+
+  const handleResume = () => {
+    if (!savedSession || !questions) return;
+    setSelectedCategory(savedSession.selectedCategory);
+    setReviewLaterOnly(savedSession.reviewLaterOnly);
+    setResumedQuestionIds(savedSession.questionIds);
+    setCurrentIndex(savedSession.currentIndex);
+    setCorrectCount(savedSession.correctCount);
+    setAnsweredCount(savedSession.answeredCount);
+    setIsResuming(true);
+    setAnswerState({
+      selectedChoiceIds: [],
+      isAnswered: false,
+      isCorrect: null,
+    });
+    setSavedSession(null);
+  };
+
   const handleCategoryChange = (category: string | null) => {
+    setIsResuming(false);
+    setResumedQuestionIds(null);
     setSelectedCategory(category);
     setCurrentIndex(0);
     setAnswerState({
@@ -93,6 +183,8 @@ export default function PracticePage() {
   };
 
   const handleReviewLaterToggle = () => {
+    setIsResuming(false);
+    setResumedQuestionIds(null);
     setReviewLaterOnly((prev) => !prev);
     setCurrentIndex(0);
     setAnswerState({
@@ -136,9 +228,9 @@ export default function PracticePage() {
     },
   });
 
-  const currentQuestion = questions?.[currentIndex];
-  const isComplete = questions && currentIndex >= questions.length;
-  const progressPercent = questions ? (answeredCount / questions.length) * 100 : 0;
+  const currentQuestion = orderedQuestions?.[currentIndex];
+  const isComplete = orderedQuestions && currentIndex >= orderedQuestions.length;
+  const progressPercent = orderedQuestions ? (answeredCount / orderedQuestions.length) * 100 : 0;
 
   const answerMode: AnswerMode = (currentQuestion as any)?.answerMode || "single";
 
@@ -190,15 +282,30 @@ export default function PracticePage() {
   }
 
   function handleNext() {
-    setCurrentIndex((prev) => prev + 1);
+    const nextIndex = currentIndex + 1;
+    setCurrentIndex(nextIndex);
     setAnswerState({
       selectedChoiceIds: [],
       isAnswered: false,
       isCorrect: null,
     });
+    if (subjectId && orderedQuestions && nextIndex < orderedQuestions.length) {
+      saveSession({
+        subjectId,
+        questionIds: orderedQuestions.map(q => q.id),
+        currentIndex: nextIndex,
+        selectedCategory,
+        reviewLaterOnly,
+        correctCount,
+        answeredCount: answeredCount + 1,
+        savedAt: Date.now(),
+      });
+    }
   }
 
   function handleRestart() {
+    setIsResuming(false);
+    setResumedQuestionIds(null);
     setCurrentIndex(0);
     setAnswerState({
       selectedChoiceIds: [],
@@ -207,11 +314,24 @@ export default function PracticePage() {
     });
     setCorrectCount(0);
     setAnsweredCount(0);
+    if (subjectId) {
+      clearSession(subjectId);
+    }
   }
 
   function handleEarlyComplete() {
-    if (questions) {
-      setCurrentIndex(questions.length);
+    if (subjectId && orderedQuestions) {
+      saveSession({
+        subjectId,
+        questionIds: orderedQuestions.map(q => q.id),
+        currentIndex,
+        selectedCategory,
+        reviewLaterOnly,
+        correctCount,
+        answeredCount,
+        savedAt: Date.now(),
+      });
+      setCurrentIndex(orderedQuestions.length);
     }
   }
 
@@ -331,6 +451,9 @@ export default function PracticePage() {
 
   if (isComplete) {
     const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
+    if (subjectId) {
+      clearSession(subjectId);
+    }
 
     return (
       <div className="p-6 md:p-8 max-w-3xl mx-auto">
@@ -395,7 +518,7 @@ export default function PracticePage() {
             {subject.name}
           </Link>
           <h1 className="text-xl font-semibold">
-            問題 {currentIndex + 1} / {questions.length}
+            問題 {currentIndex + 1} / {orderedQuestions!.length}
             {selectedCategory && <span className="text-muted-foreground font-normal ml-2">({selectedCategory})</span>}
             {reviewLaterOnly && <span className="text-muted-foreground font-normal ml-2">(後で復習)</span>}
           </h1>
@@ -417,6 +540,31 @@ export default function PracticePage() {
           </Button>
         </div>
       </div>
+
+      {savedSession && !isResuming && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="text-sm">
+                <p className="font-medium">前回の続きがあります</p>
+                <p className="text-muted-foreground">
+                  {savedSession.selectedCategory ? `${savedSession.selectedCategory}` : "全問"}
+                  {savedSession.reviewLaterOnly ? " (後で復習)" : ""} - 
+                  問{savedSession.currentIndex + 1}から再開できます
+                </p>
+              </div>
+              <Button
+                onClick={handleResume}
+                size="sm"
+                data-testid="button-resume"
+              >
+                <Play className="w-4 h-4 mr-1" />
+                続きから
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="space-y-3">
         {hasCategories && categories && (
@@ -462,7 +610,7 @@ export default function PracticePage() {
           </Button>
           {reviewLaterOnly && (
             <span className="text-sm text-muted-foreground">
-              ({questions.length}問)
+              ({orderedQuestions!.length}問)
             </span>
           )}
         </div>
@@ -674,7 +822,7 @@ export default function PracticePage() {
       {answerState.isAnswered && (
         <div className="flex justify-end">
           <Button onClick={handleNext} size="lg" data-testid="button-next">
-            {currentIndex + 1 < questions.length ? (
+            {currentIndex + 1 < orderedQuestions!.length ? (
               <>
                 次の問題
                 <ArrowRight className="w-4 h-4 ml-2" />
