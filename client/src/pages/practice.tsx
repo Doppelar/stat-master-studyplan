@@ -137,6 +137,16 @@ export default function PracticePage() {
     queryKey: ["/api/review-marks"],
   });
 
+  type PracticeProgress = {
+    lastAnsweredIndex: number;
+    categoryProgress: { category: string; answered: number; total: number }[];
+  };
+
+  const { data: practiceProgress } = useQuery<PracticeProgress>({
+    queryKey: ["/api/subjects", subjectId, "practice-progress"],
+    enabled: !!subjectId,
+  });
+
   const orderedQuestions = (() => {
     if (!questions) return undefined;
     if (isResuming && resumedQuestionIds) {
@@ -218,6 +228,7 @@ export default function PracticePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/progress/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subjectId, "practice-progress"] });
     },
     onError: (error: Error) => {
       toast({
@@ -408,25 +419,48 @@ export default function PracticePage() {
                 <span>分野を選択</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant={selectedCategory === null ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleCategoryChange(null)}
-                  data-testid="button-category-all"
-                >
-                  全問 ({totalQuestionCount})
-                </Button>
-                {categories.map((cat) => (
-                  <Button
-                    key={cat.category}
-                    variant={selectedCategory === cat.category ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => handleCategoryChange(cat.category)}
-                    data-testid={`button-category-${cat.category}`}
-                  >
-                    {cat.category} ({cat.count})
-                  </Button>
-                ))}
+                {(() => {
+                  const allAnswered = practiceProgress?.categoryProgress.reduce((sum, c) => sum + c.answered, 0) || 0;
+                  const allTotal = practiceProgress?.categoryProgress.reduce((sum, c) => sum + c.total, 0) || totalQuestionCount;
+                  const allCompleted = allAnswered >= allTotal && allTotal > 0;
+                  const allInProgress = allAnswered > 0 && !allCompleted;
+                  const nextIndex = (practiceProgress?.lastAnsweredIndex ?? -1) + 1;
+                  
+                  return (
+                    <Button
+                      variant={selectedCategory === null ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handleCategoryChange(null)}
+                      data-testid="button-category-all"
+                      className={selectedCategory === null ? "" : allCompleted ? "border-chart-2 text-chart-2" : allInProgress ? "border-chart-4 text-chart-4" : ""}
+                    >
+                      全問 ({totalQuestionCount})
+                      {selectedCategory === null && nextIndex > 0 && nextIndex < allTotal && (
+                        <span className="ml-1 text-xs opacity-75">問{nextIndex + 1}から</span>
+                      )}
+                    </Button>
+                  );
+                })()}
+                {categories.map((cat) => {
+                  const catProgress = practiceProgress?.categoryProgress.find(c => c.category === cat.category);
+                  const answered = catProgress?.answered || 0;
+                  const total = catProgress?.total || cat.count;
+                  const completed = answered >= total && total > 0;
+                  const inProgress = answered > 0 && !completed;
+                  
+                  return (
+                    <Button
+                      key={cat.category}
+                      variant={selectedCategory === cat.category ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handleCategoryChange(cat.category)}
+                      data-testid={`button-category-${cat.category}`}
+                      className={selectedCategory === cat.category ? "" : completed ? "border-chart-2 text-chart-2" : inProgress ? "border-chart-4 text-chart-4" : ""}
+                    >
+                      {cat.category} ({cat.count})
+                    </Button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -599,25 +633,48 @@ export default function PracticePage() {
               <span>分野を選択</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button
-                variant={selectedCategory === null ? "default" : "outline"}
-                size="sm"
-                onClick={() => handleCategoryChange(null)}
-                data-testid="button-category-all"
-              >
-                全問 ({totalQuestionCount})
-              </Button>
-              {categories.map((cat) => (
-                <Button
-                  key={cat.category}
-                  variant={selectedCategory === cat.category ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleCategoryChange(cat.category)}
-                  data-testid={`button-category-${cat.category}`}
-                >
-                  {cat.category} ({cat.count})
-                </Button>
-              ))}
+              {(() => {
+                const allAnswered = practiceProgress?.categoryProgress.reduce((sum, c) => sum + c.answered, 0) || 0;
+                const allTotal = practiceProgress?.categoryProgress.reduce((sum, c) => sum + c.total, 0) || totalQuestionCount;
+                const allCompleted = allAnswered >= allTotal && allTotal > 0;
+                const allInProgress = allAnswered > 0 && !allCompleted;
+                const nextIndex = (practiceProgress?.lastAnsweredIndex ?? -1) + 1;
+                
+                return (
+                  <Button
+                    variant={selectedCategory === null ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handleCategoryChange(null)}
+                    data-testid="button-category-all"
+                    className={selectedCategory === null ? "" : allCompleted ? "border-chart-2 text-chart-2" : allInProgress ? "border-chart-4 text-chart-4" : ""}
+                  >
+                    全問 ({totalQuestionCount})
+                    {selectedCategory === null && nextIndex > 0 && nextIndex < allTotal && (
+                      <span className="ml-1 text-xs opacity-75">問{nextIndex + 1}から</span>
+                    )}
+                  </Button>
+                );
+              })()}
+              {categories.map((cat) => {
+                const catProgress = practiceProgress?.categoryProgress.find(c => c.category === cat.category);
+                const answered = catProgress?.answered || 0;
+                const total = catProgress?.total || cat.count;
+                const completed = answered >= total && total > 0;
+                const inProgress = answered > 0 && !completed;
+                
+                return (
+                  <Button
+                    key={cat.category}
+                    variant={selectedCategory === cat.category ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handleCategoryChange(cat.category)}
+                    data-testid={`button-category-${cat.category}`}
+                    className={selectedCategory === cat.category ? "" : completed ? "border-chart-2 text-chart-2" : inProgress ? "border-chart-4 text-chart-4" : ""}
+                  >
+                    {cat.category} ({cat.count})
+                  </Button>
+                );
+              })}
             </div>
           </div>
         )}
