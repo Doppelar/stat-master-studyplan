@@ -375,6 +375,31 @@ export default function PracticePage() {
           <h1 className="text-xl font-semibold">練習モード</h1>
         </div>
 
+        {savedSession && !isResuming && (
+          <Card className="border-primary/30 bg-primary/5">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div className="text-sm">
+                  <p className="font-medium">前回の続きがあります</p>
+                  <p className="text-muted-foreground">
+                    {savedSession.selectedCategory ? `${savedSession.selectedCategory}` : "全問"}
+                    {savedSession.reviewLaterOnly ? " (後で復習)" : ""} - 
+                    問{savedSession.currentIndex + 1}から再開できます
+                  </p>
+                </div>
+                <Button
+                  onClick={handleResume}
+                  size="sm"
+                  data-testid="button-resume"
+                >
+                  <Play className="w-4 h-4 mr-1" />
+                  続きから
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <div className="space-y-3">
           {hasCategories && categories && (
             <div className="space-y-2">
@@ -710,7 +735,7 @@ export default function PracticePage() {
                     <span className="mr-3 font-medium shrink-0">
                       {labels[index] || index + 1}.
                     </span>
-                    <span className="flex-1 flex flex-col items-start gap-2">
+                    <span className="flex-1 flex flex-col items-start gap-2 min-w-0 break-words whitespace-normal text-wrap">
                       {choice.choiceText && <MathText key={`choice-${choice.id}`} text={choice.choiceText} />}
                       {choiceImageUrl && (
                         <ImageLightbox
