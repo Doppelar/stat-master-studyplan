@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { insertQuestionSchema, type QuestionWithChoices, CHOICE_LABEL_STYLES, type ChoiceLabelStyle, type AnswerMode } from "@shared/schema";
+import { insertQuestionSchema, type QuestionWithChoices, CHOICE_LABEL_STYLES, type ChoiceLabelStyle, type AnswerMode, DIFFICULTY_LEVELS } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useUpload } from "@/hooks/use-upload";
 import { Button } from "@/components/ui/button";
@@ -93,6 +93,8 @@ export function QuestionFormDialog({
       explanation: "",
       explanationImageUrls: [],
       referenceUrl: "",
+      difficulty: undefined,
+      pageNumber: undefined,
       choices: [
         { choiceText: "", imageUrl: "", isCorrect: true },
         { choiceText: "", imageUrl: "", isCorrect: false },
@@ -131,6 +133,8 @@ export function QuestionFormDialog({
         explanation: editingQuestion.explanation || "",
         explanationImageUrls: existingExplanationImages,
         referenceUrl: editingQuestion.referenceUrl || "",
+        difficulty: (editingQuestion as any).difficulty ?? undefined,
+        pageNumber: (editingQuestion as any).pageNumber ?? undefined,
         choices: editingQuestion.choices.map((c) => ({
           choiceText: c.choiceText || "",
           imageUrl: (c as any).imageUrl || "",
@@ -154,6 +158,8 @@ export function QuestionFormDialog({
         explanation: "",
         explanationImageUrls: [],
         referenceUrl: "",
+        difficulty: undefined,
+        pageNumber: undefined,
         choices: [
           { choiceText: "", imageUrl: "", isCorrect: true },
           { choiceText: "", imageUrl: "", isCorrect: false },
@@ -270,6 +276,8 @@ export function QuestionFormDialog({
         explanationImageUrls: data.explanationImageUrls,
         referenceUrl: data.referenceUrl,
         category: data.category,
+        difficulty: data.difficulty,
+        pageNumber: data.pageNumber,
         choices,
       });
     },
@@ -314,6 +322,8 @@ export function QuestionFormDialog({
         explanationImageUrls: data.explanationImageUrls,
         referenceUrl: data.referenceUrl,
         category: data.category,
+        difficulty: data.difficulty,
+        pageNumber: data.pageNumber,
         choices,
       });
     },
@@ -465,6 +475,59 @@ export function QuestionFormDialog({
                         placeholder="例: 相対度数の計算"
                         data-testid="input-title"
                         {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="difficulty"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>難易度（任意）</FormLabel>
+                    <Select
+                      value={field.value?.toString() || ""}
+                      onValueChange={(v) => field.onChange(v ? parseInt(v) : undefined)}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-difficulty">
+                          <SelectValue placeholder="難易度を選択" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="">未設定</SelectItem>
+                        {Object.entries(DIFFICULTY_LEVELS).map(([level, label]) => (
+                          <SelectItem key={level} value={level}>
+                            {level}: {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="pageNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>問題集ページ数（任意）</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={1}
+                        placeholder="例: 42"
+                        data-testid="input-page-number"
+                        {...field}
+                        value={field.value || ""}
+                        onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : undefined)}
                       />
                     </FormControl>
                     <FormMessage />

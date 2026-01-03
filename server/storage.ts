@@ -38,7 +38,7 @@ export interface IStorage {
   deleteSubject(id: string): Promise<void>;
 
   // Questions
-  getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean, userId?: string): Promise<QuestionWithChoices[]>;
+  getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean, userId?: string, difficulty?: number): Promise<QuestionWithChoices[]>;
   getCategoriesBySubjectId(subjectId: string): Promise<{ category: string; count: number }[]>;
   getQuestion(id: string): Promise<Question | undefined>;
   createQuestion(
@@ -100,7 +100,7 @@ export class DatabaseStorage implements IStorage {
   // Helper to get questions using raw SQL (handles missing columns)
   private async getQuestionsRaw(whereClause: string, params: any[] = []): Promise<Question[]> {
     // Build column list based on what exists
-    let columns = "id, subject_id, question_text, image_url, explanation, reference_url, category, created_at";
+    let columns = "id, subject_id, question_text, image_url, explanation, reference_url, category, difficulty, page_number, created_at";
     if (schemaStatus.questionsHasImageUrls) columns += ", image_urls";
     if (schemaStatus.questionsHasInstruction) columns += ", instruction";
     if (schemaStatus.questionsHasQuestionNumber) columns += ", question_number";
@@ -129,6 +129,8 @@ export class DatabaseStorage implements IStorage {
       explanationImageUrls: row.explanation_image_urls ?? [],
       referenceUrl: row.reference_url,
       category: row.category,
+      difficulty: row.difficulty ?? null,
+      pageNumber: row.page_number ?? null,
       createdAt: row.created_at,
     }));
   }
@@ -216,7 +218,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Questions
-  async getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean, userId?: string): Promise<QuestionWithChoices[]> {
+  async getQuestionsBySubjectId(subjectId: string, category?: string, reviewLaterOnly?: boolean, userId?: string, difficulty?: number): Promise<QuestionWithChoices[]> {
     let whereClause = "WHERE subject_id = $1";
     const params: any[] = [subjectId];
     let paramIndex = 2;
@@ -224,6 +226,12 @@ export class DatabaseStorage implements IStorage {
     if (category) {
       whereClause += ` AND category = $${paramIndex}`;
       params.push(category);
+      paramIndex++;
+    }
+    
+    if (difficulty !== undefined) {
+      whereClause += ` AND difficulty = $${paramIndex}`;
+      params.push(difficulty);
       paramIndex++;
     }
     

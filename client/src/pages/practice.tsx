@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
 import type { Subject, QuestionWithChoices, Choice, ChoiceLabelStyle, AnswerMode } from "@shared/schema";
-import { CHOICE_LABEL_STYLES } from "@shared/schema";
+import { CHOICE_LABEL_STYLES, DIFFICULTY_LEVELS } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -88,6 +88,7 @@ export default function PracticePage() {
   const subjectId = params?.id;
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedDifficulty, setSelectedDifficulty] = useState<number | null>(null);
   const [reviewLaterOnly, setReviewLaterOnly] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answerState, setAnswerState] = useState<AnswerState>({
@@ -119,10 +120,11 @@ export default function PracticePage() {
   });
 
   const { data: questions, isLoading: questionsLoading } = useQuery<QuestionWithChoices[]>({
-    queryKey: ["/api/subjects", subjectId, "questions", selectedCategory, reviewLaterOnly],
+    queryKey: ["/api/subjects", subjectId, "questions", selectedCategory, selectedDifficulty, reviewLaterOnly],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (selectedCategory) params.set("category", selectedCategory);
+      if (selectedDifficulty !== null) params.set("difficulty", selectedDifficulty.toString());
       if (reviewLaterOnly) params.set("reviewLater", "true");
       const queryString = params.toString();
       const url = `/api/subjects/${subjectId}/questions${queryString ? `?${queryString}` : ""}`;
@@ -182,6 +184,20 @@ export default function PracticePage() {
     setIsResuming(false);
     setResumedQuestionIds(null);
     setSelectedCategory(category);
+    setCurrentIndex(0);
+    setAnswerState({
+      selectedChoiceIds: [],
+      isAnswered: false,
+      isCorrect: null,
+    });
+    setCorrectCount(0);
+    setAnsweredCount(0);
+  };
+
+  const handleDifficultyChange = (difficulty: number | null) => {
+    setIsResuming(false);
+    setResumedQuestionIds(null);
+    setSelectedDifficulty(difficulty);
     setCurrentIndex(0);
     setAnswerState({
       selectedChoiceIds: [],
@@ -465,6 +481,33 @@ export default function PracticePage() {
             </div>
           )}
 
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span>難易度を選択</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant={selectedDifficulty === null ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleDifficultyChange(null)}
+                data-testid="button-difficulty-all"
+              >
+                全て
+              </Button>
+              {Object.entries(DIFFICULTY_LEVELS).map(([level, label]) => (
+                <Button
+                  key={level}
+                  variant={selectedDifficulty === parseInt(level) ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleDifficultyChange(parseInt(level))}
+                  data-testid={`button-difficulty-${level}`}
+                >
+                  {level}: {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex items-center gap-2">
             <Button
               variant={reviewLaterOnly ? "default" : "outline"}
@@ -483,9 +526,11 @@ export default function PracticePage() {
           <p className="text-muted-foreground">
             {reviewLaterOnly 
               ? "「後で復習」マークされた問題がありません" 
-              : selectedCategory 
-                ? `「${selectedCategory}」の問題がありません` 
-                : "問題が見つかりません"}
+              : selectedDifficulty !== null 
+                ? `難易度${selectedDifficulty}の問題がありません`
+                : selectedCategory 
+                  ? `「${selectedCategory}」の問題がありません` 
+                  : "問題が見つかりません"}
           </p>
           {(selectedCategory || reviewLaterOnly) && (
             <div className="flex gap-2 justify-center mt-4">
@@ -678,6 +723,33 @@ export default function PracticePage() {
             </div>
           </div>
         )}
+
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>難易度を選択</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={selectedDifficulty === null ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleDifficultyChange(null)}
+              data-testid="button-difficulty-all-main"
+            >
+              全て
+            </Button>
+            {Object.entries(DIFFICULTY_LEVELS).map(([level, label]) => (
+              <Button
+                key={level}
+                variant={selectedDifficulty === parseInt(level) ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleDifficultyChange(parseInt(level))}
+                data-testid={`button-difficulty-${level}-main`}
+              >
+                {level}: {label}
+              </Button>
+            ))}
+          </div>
+        </div>
 
         <div className="flex items-center gap-2">
           <Button
