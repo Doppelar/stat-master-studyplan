@@ -327,6 +327,12 @@ export class DatabaseStorage implements IStorage {
       values.push(question.reviewLater ?? false);
     }
 
+    columns.push("difficulty");
+    values.push(question.difficulty ?? null);
+
+    columns.push("page_number");
+    values.push(question.pageNumber ?? null);
+
     const placeholders = values.map((_, i) => `$${i + 1}`).join(", ");
     const insertQuery = `INSERT INTO questions (${columns.join(", ")}) VALUES (${placeholders}) RETURNING id`;
     const insertResult = await pool.query(insertQuery, values);
@@ -406,6 +412,14 @@ export class DatabaseStorage implements IStorage {
       values.push(question.reviewLater ?? false);
       paramIndex++;
     }
+
+    setClauses.push(`difficulty = $${paramIndex}`);
+    values.push(question.difficulty ?? null);
+    paramIndex++;
+
+    setClauses.push(`page_number = $${paramIndex}`);
+    values.push(question.pageNumber ?? null);
+    paramIndex++;
 
     const updateQuery = `UPDATE questions SET ${setClauses.join(", ")} WHERE id = $1`;
     await pool.query(updateQuery, values);
