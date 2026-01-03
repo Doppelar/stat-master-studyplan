@@ -47,6 +47,17 @@ export const ANSWER_MODES = {
 
 export type AnswerMode = keyof typeof ANSWER_MODES;
 
+// Difficulty levels
+export const DIFFICULTY_LEVELS = {
+  1: "易",
+  2: "やや易",
+  3: "普通",
+  4: "やや難",
+  5: "難",
+} as const;
+
+export type DifficultyLevel = keyof typeof DIFFICULTY_LEVELS;
+
 // Questions table
 export const questions = pgTable("questions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -64,6 +75,8 @@ export const questions = pgTable("questions", {
   explanationImageUrls: text("explanation_image_urls").array().default(sql`ARRAY[]::text[]`),
   referenceUrl: text("reference_url"),
   category: text("category"),
+  difficulty: integer("difficulty"),
+  pageNumber: integer("page_number"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -173,6 +186,8 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   explanationImageUrls: true,
   referenceUrl: true,
   category: true,
+  difficulty: true,
+  pageNumber: true,
 }).extend({
   questionNumber: z.number().min(1, "問題番号は1以上で入力してください").optional(),
   title: z.string().optional(),
@@ -187,6 +202,8 @@ export const insertQuestionSchema = createInsertSchema(questions).pick({
   explanationImageUrls: z.array(z.string()).default([]),
   referenceUrl: z.string().url().optional().or(z.literal("")),
   category: z.string().optional(),
+  difficulty: z.number().min(1).max(5).optional(),
+  pageNumber: z.number().min(1).optional(),
 });
 
 export const insertChoiceSchema = createInsertSchema(choices).pick({
