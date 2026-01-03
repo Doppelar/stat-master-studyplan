@@ -491,8 +491,8 @@ export function QuestionFormDialog({
                   <FormItem>
                     <FormLabel>難易度（任意）</FormLabel>
                     <Select
-                      value={field.value?.toString() || ""}
-                      onValueChange={(v) => field.onChange(v ? parseInt(v) : undefined)}
+                      value={field.value?.toString() || "_none"}
+                      onValueChange={(v) => field.onChange(v === "_none" ? undefined : parseInt(v))}
                     >
                       <FormControl>
                         <SelectTrigger data-testid="select-difficulty">
@@ -500,7 +500,7 @@ export function QuestionFormDialog({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">未設定</SelectItem>
+                        <SelectItem value="_none">未設定</SelectItem>
                         {Object.entries(DIFFICULTY_LEVELS).map(([level, label]) => (
                           <SelectItem key={level} value={level}>
                             {level}: {label}
