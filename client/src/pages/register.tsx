@@ -11,6 +11,13 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BookOpen, Loader2 } from "lucide-react";
+import { z } from "zod";
+
+const registerFormSchema = insertUserSchema.extend({
+  registrationCode: z.string().min(1, "登録コードを入力してください"),
+});
+
+type RegisterFormData = z.infer<typeof registerFormSchema>;
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -18,19 +25,20 @@ export default function RegisterPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
-  const form = useForm<InsertUser>({
-    resolver: zodResolver(insertUserSchema),
+  const form = useForm<RegisterFormData>({
+    resolver: zodResolver(registerFormSchema),
     defaultValues: {
       email: "",
       password: "",
       name: "",
+      registrationCode: "",
     },
   });
 
-  async function onSubmit(data: InsertUser) {
+  async function onSubmit(data: RegisterFormData) {
     setIsLoading(true);
     try {
-      await register(data.email, data.password, data.name);
+      await register(data.email, data.password, data.name, data.registrationCode);
       setLocation("/dashboard");
     } catch (error) {
       toast({
@@ -110,6 +118,24 @@ export default function RegisterPage() {
                           type="password"
                           placeholder="6文字以上"
                           data-testid="input-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="registrationCode"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>登録コード</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="text"
+                          placeholder="管理者から提供されたコード"
+                          data-testid="input-registration-code"
                           {...field}
                         />
                       </FormControl>

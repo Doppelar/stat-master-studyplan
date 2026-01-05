@@ -221,6 +221,12 @@ export async function registerRoutes(
   app.post("/api/auth/register", async (req, res) => {
     try {
       const data = insertUserSchema.parse(req.body);
+      const { registrationCode } = req.body;
+
+      const expectedCode = process.env.REGISTRATION_CODE;
+      if (!expectedCode || registrationCode !== expectedCode) {
+        return res.status(403).json({ message: "登録コードが正しくありません" });
+      }
 
       const existingUser = await storage.getUserByEmail(data.email);
       if (existingUser) {
