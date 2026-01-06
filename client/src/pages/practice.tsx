@@ -780,6 +780,16 @@ export default function PracticePage() {
               {question.category && (
                 <Badge variant="outline">{question.category}</Badge>
               )}
+              {(question as any).difficulty && (
+                <Badge variant="outline" data-testid="badge-difficulty">
+                  難易度: {DIFFICULTY_LEVELS[(question as any).difficulty as keyof typeof DIFFICULTY_LEVELS]}
+                </Badge>
+              )}
+              {(question as any).pageNumber && (
+                <Badge variant="outline" data-testid="badge-page-number">
+                  P.{(question as any).pageNumber}
+                </Badge>
+              )}
             </div>
             <Button
               size="icon"

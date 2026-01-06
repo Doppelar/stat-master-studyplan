@@ -428,20 +428,49 @@ export class DatabaseStorage implements IStorage {
     const questionsList = await this.getQuestionsRaw("WHERE id = $1", [id]);
     const updatedQuestion = questionsList[0];
 
-    // Delete existing choices
-    await db.delete(choices).where(eq(choices.questionId, id));
+    // Get existing choices to preserve IDs for answer history
+    const existingChoices = await db
+      .select()
+      .from(choices)
+      .where(eq(choices.questionId, id))
+      .orderBy(choices.orderIndex);
 
-    // Insert new choices
-    const insertedChoices: Choice[] = [];
-    for (const choice of choicesData) {
-      const [newChoice] = await db
-        .insert(choices)
-        .values({ ...choice, questionId: id })
-        .returning();
-      insertedChoices.push(newChoice);
+    const updatedChoices: Choice[] = [];
+
+    // Update existing choices or insert new ones
+    for (let i = 0; i < choicesData.length; i++) {
+      const choiceData = choicesData[i];
+      if (i < existingChoices.length) {
+        // Update existing choice to preserve ID
+        const [updatedChoice] = await db
+          .update(choices)
+          .set({
+            choiceText: choiceData.choiceText,
+            isCorrect: choiceData.isCorrect,
+            orderIndex: choiceData.orderIndex,
+            imageUrl: choiceData.imageUrl,
+          })
+          .where(eq(choices.id, existingChoices[i].id))
+          .returning();
+        updatedChoices.push(updatedChoice);
+      } else {
+        // Insert new choice
+        const [newChoice] = await db
+          .insert(choices)
+          .values({ ...choiceData, questionId: id })
+          .returning();
+        updatedChoices.push(newChoice);
+      }
     }
 
-    return { ...updatedQuestion, choices: insertedChoices };
+    // Delete extra choices if there are fewer now
+    if (existingChoices.length > choicesData.length) {
+      for (let i = choicesData.length; i < existingChoices.length; i++) {
+        await db.delete(choices).where(eq(choices.id, existingChoices[i].id));
+      }
+    }
+
+    return { ...updatedQuestion, choices: updatedChoices };
   }
 
   async deleteQuestion(id: string): Promise<void> {
