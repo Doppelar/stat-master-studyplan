@@ -15,7 +15,7 @@ import {
 import { z } from "zod";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
-import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { registerBlobUploadRoutes } from "./blob-upload";
 
 const scryptAsync = promisify(scrypt);
 
@@ -105,8 +105,8 @@ export async function registerRoutes(
     })
   );
 
-  // Object storage routes for image uploads (protected by auth)
-  registerObjectStorageRoutes(app, requireAuth);
+  // Image uploads to Vercel Blob (protected by auth)
+  registerBlobUploadRoutes(app, requireAuth);
 
   // Health check endpoint for production diagnostics
   app.get("/api/health", async (req, res) => {
